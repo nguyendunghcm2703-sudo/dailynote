@@ -48,6 +48,7 @@ export default function App() {
   const [doseEvents, setDoseEvents] = useState<DoseEvent[]>([]);
   const [todayItems, setTodayItems] = useState<TodayItem[]>([]);
   const [todayItemDraft, setTodayItemDraft] = useState("");
+  const [todayItemRepeatDaily, setTodayItemRepeatDaily] = useState(false);
   const [editingTodayItemId, setEditingTodayItemId] = useState<string | null>(null);
   const [showTodayItemEditor, setShowTodayItemEditor] = useState(false);
   const todayItemInputRef = useRef<HTMLInputElement>(null);
@@ -64,9 +65,24 @@ export default function App() {
   const captureInputRef = useRef<HTMLTextAreaElement>(null);
 
   const refresh = async () => {
-    const [storedNotes, storedActivities, storedMedications, storedDoseEvents, storedTodayItems] = await Promise.all([
-      getNotes(), getActivities(), getMedications(), getDoseEvents(), getTodayItems()
+    const [storedNotes, storedActivities, storedMedications, storedDoseEvents] = await Promise.all([
+      getNotes(), getActivities(), getMedications(), getDoseEvents()
     ]);
+    let storedTodayItems = await getTodayItems();
+    const todayKey = localDateKey(new Date());
+    const recurringTemplates = storedTodayItems.filter(item => item.repeatDaily && !item.recurringFromId && item.dateKey <= todayKey);
+    for (const template of recurringTemplates) {
+      const existsToday = storedTodayItems.some(item => item.recurringFromId === template.id && item.dateKey === todayKey);
+      if (template.dateKey !== todayKey && !existsToday) {
+        const occurrence: TodayItem = {
+          id: makeId(), content: template.content, dateKey: todayKey,
+          createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+          recurringFromId: template.id
+        };
+        await saveTodayItem(occurrence);
+        storedTodayItems = [...storedTodayItems, occurrence];
+      }
+    }
     setNotes(storedNotes);
     setActivities(storedActivities);
     setMedications(storedMedications);
@@ -148,12 +164,19 @@ export default function App() {
     const value = todayItemDraft.trim();
     if (!value) return;
     const old = editingTodayItemId ? todayItems.find(item => item.id === editingTodayItemId) : undefined;
+    const template = old?.recurringFromId ? todayItems.find(item => item.id === old.recurringFromId) : old;
     const now = new Date().toISOString();
-    const item: TodayItem = { id: old?.id ?? makeId(), content: value, dateKey: today, createdAt: old?.createdAt ?? now, updatedAt: now, completedAt: old?.completedAt };
+    const item: TodayItem = { id: old?.id ?? makeId(), content: value, dateKey: old?.dateKey ?? today, createdAt: old?.createdAt ?? now, updatedAt: now, completedAt: old?.completedAt, recurringFromId: old?.recurringFromId };
     try {
-      await saveTodayItem(item);
+      if (template && old?.recurringFromId) {
+        await saveTodayItem({ ...template, content: value, repeatDaily: todayItemRepeatDaily, updatedAt: now });
+        await saveTodayItem(item);
+      } else {
+        await saveTodayItem({ ...item, repeatDaily: todayItemRepeatDaily });
+      }
       await refresh();
       setTodayItemDraft("");
+      setTodayItemRepeatDaily(false);
       setEditingTodayItemId(null);
       setShowTodayItemEditor(false);
       notify(old ? "Đã cập nhật mục hôm nay" : "Đã thêm vào danh sách hôm nay");
@@ -167,7 +190,11 @@ export default function App() {
   };
 
   const removeTodayItem = async (item: TodayItem) => {
-    if (!window.confirm("Xoá mục này khỏi danh sách hôm nay?")) return;
+    const isRecurringTemplate = Boolean(item.repeatDaily && !item.recurringFromId);
+    const message = isRecurringTemplate
+      ? "Xoá mục lặp hằng ngày? Mục này sẽ không tự xuất hiện vào những ngày sau. Lịch sử cũ vẫn được giữ."
+      : "Xoá mục này khỏi danh sách hôm nay?";
+    if (!window.confirm(message)) return;
     try { await deleteTodayItem(item.id); await refresh(); notify("Đã xoá mục hôm nay"); }
     catch { notify("Chưa xoá được mục này."); }
   };
@@ -372,7 +399,7 @@ export default function App() {
 
         {tab === 'today' && <>
           <section className="section-block">
-            <div className="section-title"><div><span className="section-icon"><CheckCircle2 size={17}/></span><h3>Cần xác nhận hôm nay</h3></div><span className="count">{medicationsForToday.reduce((count, item) => count + (item.times?.length || (item.reminderAt ? 1 : 0)), 0) + todaysReminders.length + todayItems.filter(item => item.dateKey === today).length}</span><button className="inline-link" onClick={() => { setEditingTodayItemId(null); setTodayItemDraft(""); setShowTodayItemEditor(true); }}><Plus size={15}/>Thêm mục</button></div>
+            <div className="section-title"><div><span className="section-icon"><CheckCircle2 size={17}/></span><h3>Cần xác nhận hôm nay</h3></div><span className="count">{medicationsForToday.reduce((count, item) => count + (item.times?.length || (item.reminderAt ? 1 : 0)), 0) + todaysReminders.length + todayItems.filter(item => item.dateKey === today).length}</span><button className="inline-link" onClick={() => { setEditingTodayItemId(null); setTodayItemDraft(""); setTodayItemRepeatDaily(false); setShowTodayItemEditor(true); }}><Plus size={15}/>Thêm mục</button></div>
             {medicationsForToday.length > 0 && <><p className="medication-daily-hint">Thuốc theo lịch đã cài</p>
             <p className="medication-daily-hint">Mỗi giờ đã cài là một lần riêng. Bạn có thể xác nhận, sửa hoặc bỏ xác nhận từng lần.</p>
             <div className="note-list">{medicationsForToday.flatMap(medication => {
@@ -402,8 +429,8 @@ export default function App() {
               });
             })}</div></>}
             {todaysReminders.length > 0 && <><p className="medication-daily-hint">Việc cần làm</p><div className="note-list">{todaysReminders.map(note => <NoteRow key={note.id} note={note} onEdit={startEdit} onComplete={toggleComplete} onPin={togglePin} onDelete={remove} onRemoveToday={hideNoteToday}/>)}</div></>}
-            {todayItems.some(item => item.dateKey === today) && <><p className="medication-daily-hint">Mục thêm thủ công</p><div className="note-list">{todayItems.filter(item => item.dateKey === today).map(item => <article className={item.completedAt ? "note-row completed" : "note-row"} key={item.id}><button className={item.completedAt ? "check-button checked" : "check-button"} aria-label={item.completedAt ? "Bỏ xác nhận mục" : "Xác nhận mục"} onClick={() => void completeTodayItem(item)}>{item.completedAt ? <Check size={15}/> : <span/>}</button><div className="note-body" role="button" tabIndex={0} aria-label={`Chỉnh sửa mục: ${item.content}`} onClick={() => { setEditingTodayItemId(item.id); setTodayItemDraft(item.content); setShowTodayItemEditor(true); }} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setEditingTodayItemId(item.id); setTodayItemDraft(item.content); setShowTodayItemEditor(true); } }}><div className="note-text">{item.content}</div><div className="note-meta">{item.completedAt ? <span><CheckCheck size={13}/>Đã xác nhận lúc {timeLabel(item.completedAt)}</span> : <span>Chạm để chỉnh sửa</span>}</div></div><div className="note-actions"><button className="edit-action" aria-label="Sửa mục hôm nay" onClick={() => { setEditingTodayItemId(item.id); setTodayItemDraft(item.content); setShowTodayItemEditor(true); }}><Pencil size={17}/></button><button className="delete-action" aria-label="Xoá mục hôm nay" onClick={() => void removeTodayItem(item)}><Trash2 size={17}/></button></div></article>)}</div></>}
-            {showTodayItemEditor && <div className="today-item-editor"><input ref={todayItemInputRef} value={todayItemDraft} onChange={e => setTodayItemDraft(e.target.value)} onKeyDown={e => { if (e.key === "Enter") void saveTodayChecklistItem(); if (e.key === "Escape") { setTodayItemDraft(""); setEditingTodayItemId(null); setShowTodayItemEditor(false); } }} placeholder="Nhập nội dung cần xác nhận..." aria-label="Mục cần xác nhận hôm nay"/><button className="primary-button" disabled={!todayItemDraft.trim()} onClick={() => void saveTodayChecklistItem()}>{editingTodayItemId ? "Lưu thay đổi" : "Lưu mục"}</button><button className="text-action" onClick={() => { setTodayItemDraft(""); setEditingTodayItemId(null); setShowTodayItemEditor(false); }}>Huỷ</button></div>}
+            {todayItems.some(item => item.dateKey === today) && <><p className="medication-daily-hint">Mục thêm thủ công</p><div className="note-list">{todayItems.filter(item => item.dateKey === today).map(item => <article className={item.completedAt ? "note-row completed" : "note-row"} key={item.id}><button className={item.completedAt ? "check-button checked" : "check-button"} aria-label={item.completedAt ? "Bỏ xác nhận mục" : "Xác nhận mục"} onClick={() => void completeTodayItem(item)}>{item.completedAt ? <Check size={15}/> : <span/>}</button><div className="note-body" role="button" tabIndex={0} aria-label={`Chỉnh sửa mục: ${item.content}`} onClick={() => { const source = item.recurringFromId ? todayItems.find(entry => entry.id === item.recurringFromId) : item; setEditingTodayItemId(item.id); setTodayItemDraft(item.content); setTodayItemRepeatDaily(Boolean(source?.repeatDaily)); setShowTodayItemEditor(true); }} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); const source = item.recurringFromId ? todayItems.find(entry => entry.id === item.recurringFromId) : item; setEditingTodayItemId(item.id); setTodayItemDraft(item.content); setTodayItemRepeatDaily(Boolean(source?.repeatDaily)); setShowTodayItemEditor(true); } }}><div className="note-text">{item.content}</div><div className="note-meta">{item.completedAt ? <span><CheckCheck size={13}/>Đã xác nhận lúc {timeLabel(item.completedAt)}</span> : <span>Chạm để chỉnh sửa</span>}</div></div><div className="note-actions"><button className="edit-action" aria-label="Sửa mục hôm nay" onClick={() => { const source = item.recurringFromId ? todayItems.find(entry => entry.id === item.recurringFromId) : item; setEditingTodayItemId(item.id); setTodayItemDraft(item.content); setTodayItemRepeatDaily(Boolean(source?.repeatDaily)); setShowTodayItemEditor(true); }}><Pencil size={17}/></button><button className="delete-action" aria-label="Xoá mục hôm nay" onClick={() => void removeTodayItem(item)}><Trash2 size={17}/></button></div></article>)}</div></>}
+            {showTodayItemEditor && <div className="today-item-editor"><input ref={todayItemInputRef} value={todayItemDraft} onChange={e => setTodayItemDraft(e.target.value)} onKeyDown={e => { if (e.key === "Enter") void saveTodayChecklistItem(); if (e.key === "Escape") { setTodayItemDraft(""); setTodayItemRepeatDaily(false); setEditingTodayItemId(null); setShowTodayItemEditor(false); } }} placeholder="Nhập nội dung cần xác nhận..." aria-label="Mục cần xác nhận hôm nay"/><label className="repeat-daily-option"><input type="checkbox" checked={todayItemRepeatDaily} onChange={e => setTodayItemRepeatDaily(e.target.checked)}/>Lặp lại mỗi ngày</label><button className="primary-button" disabled={!todayItemDraft.trim()} onClick={() => void saveTodayChecklistItem()}>{editingTodayItemId ? "Lưu thay đổi" : "Lưu mục"}</button><button className="text-action" onClick={() => { setTodayItemDraft(""); setTodayItemRepeatDaily(false); setEditingTodayItemId(null); setShowTodayItemEditor(false); }}>Huỷ</button></div>}
             {!medicationsForToday.some(item => (item.times?.length ? item.times : [item.reminderAt ? new Date(item.reminderAt).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'}) : '']).some(slot => !item.hiddenTodayKeys?.includes(today + ":" + (slot || "unscheduled")))) && todaysReminders.length === 0 && !todayItems.some(item => item.dateKey === today) && <div className="quiet-empty">Hôm nay chưa có gì cần xác nhận.</div>}
           </section>
 
