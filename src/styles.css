@@ -56,3 +56,8 @@
 .taken-at-editor input{max-width:190px;border:1px solid #e5eae2;border-radius:6px;padding:6px;font-size:10px;color:var(--ink);background:#fff}
 .taken-at-button{white-space:nowrap;font-size:9px;align-self:center}
 @media(max-width:650px){.taken-at-button{font-size:8px;padding-left:3px}.taken-at-editor input{max-width:100%;width:100%}}
+
+.medication-daily-hint{font-size:10px;line-height:1.6;color:#929c93;margin:-5px 0 11px}
+.medication-card-actions{display:flex;align-items:center;gap:13px;flex:0 0 auto}
+.medication-card-actions .text-action:last-child{color:#a17a73}
+@media(max-width:650px){.medication-card-actions{gap:9px}.medication-card-actions .text-action{font-size:9px}}
