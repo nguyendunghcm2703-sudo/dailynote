@@ -153,7 +153,7 @@ export default function App() {
     const name = medicationName.trim();
     const dosage = medicationDosage.trim();
     const times = [...new Set(medicationTimes.split(',').map(value => value.trim()))].filter(Boolean);
-    const validTime = (value: string) => /^([01]\\d|2[0-3]):[0-5]\\d$/.test(value);
+    const validTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
     if (!name || !dosage || !times.length || !times.every(validTime) || savingMedication) {
       notify('Vui lòng kiểm tra tên thuốc, liều dùng và giờ uống.');
       return;
