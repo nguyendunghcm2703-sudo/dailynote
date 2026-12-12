@@ -171,3 +171,9 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 .page-footer{font-size:11px;line-height:1.6}
 .topbar-note{font-size:12px}
 }
+
+.today-item-editor{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:14px;padding:13px;background:#fff;border:1px dashed var(--line);border-radius:11px}
+.today-item-editor input{flex:1;min-width:160px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:15px;min-height:46px;color:var(--ink)}
+.today-item-editor .primary-button{white-space:nowrap}
+.today-item-editor .text-action{padding:8px}
+.today-item-editor input:focus{border-color:#78977d;outline:2px solid #dce9dd}
