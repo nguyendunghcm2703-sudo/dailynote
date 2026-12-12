@@ -75,7 +75,7 @@ export default function App() {
   const today = localDateKey(new Date());
   const todaysReminders = useMemo(() => notes.filter(n => !n.completedAt && (n.todayChecklist || (n.reminderAt && localDateKey(new Date(n.reminderAt)) === today))), [notes, today]);
   const medicationsForToday = useMemo(() => medications.filter(item => item.active && ((item.times?.length ?? 0) > 0 || (item.reminderAt && localDateKey(new Date(item.reminderAt)) === today))), [medications, today]);
-  const overdue = useMemo(() => notes.filter(n => n.reminderAt && n.reminderAt < new Date().toISOString() && !n.completedAt), [notes]);
+  const overdue = useMemo(() => notes.filter(n => n.reminderAt && localDateKey(new Date(n.reminderAt)) < today && !n.completedAt), [notes, today]);
   const filtered = useMemo(() => notes.filter(n => n.content.toLocaleLowerCase('vi').includes(query.toLocaleLowerCase('vi'))), [notes, query]);
   const pinned = notes.filter(n => n.pinned && !n.completedAt);
   const active = notes.filter(n => !n.completedAt);
@@ -368,7 +368,7 @@ export default function App() {
           {pinned.length > 0 && <section className="section-block"><div className="section-title"><div><span className="section-icon"><Pin size={17}/></span><h3>Đã ghim</h3></div><span className="count">{pinned.length}</span></div><div className="note-list">{pinned.map(note => <NoteRow key={note.id} note={note} onEdit={startEdit} onComplete={toggleComplete} onPin={togglePin} onDelete={remove}/>)}</div></section>}
 
           <section className="section-block"><div className="section-title"><div><span className="section-icon"><FileText size={17}/></span><h3>Ghi nhớ gần đây</h3></div><button className="inline-link" onClick={() => setTab('notes')}>Xem tất cả <ChevronRight size={14}/></button></div>
-            {active.length ? <div className="note-list">{active.filter(n => !n.reminderAt || localDateKey(new Date(n.reminderAt)) !== today).slice(0,4).map(note => <NoteRow key={note.id} note={note} onEdit={startEdit} onComplete={toggleComplete} onPin={togglePin} onDelete={remove}/>)}</div> : <div className="quiet-empty">Chưa có ghi nhớ nào. Bắt đầu bằng ô ghi nhanh phía trên nhé.</div>}
+            {active.length ? <div className="note-list">{active.filter(n => !n.todayChecklist && (!n.reminderAt || localDateKey(new Date(n.reminderAt)) !== today)).slice(0,4).map(note => <NoteRow key={note.id} note={note} onEdit={startEdit} onComplete={toggleComplete} onPin={togglePin} onDelete={remove}/>)}</div> : <div className="quiet-empty">Chưa có ghi nhớ nào. Bắt đầu bằng ô ghi nhanh phía trên nhé.</div>}
           </section>
         </>}
 
