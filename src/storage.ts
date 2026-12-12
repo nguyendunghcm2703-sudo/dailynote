@@ -16,10 +16,34 @@ export type Activity = {
   at: string;
 };
 
+export type Medication = {
+  id: string;
+  name: string;
+  dosage: string;
+  times: string[];
+  instructions?: string;
+  createdAt: string;
+  updatedAt: string;
+  active: boolean;
+};
+
+export type DoseEvent = {
+  id: string;
+  medicationId: string;
+  medicationName: string;
+  dosage: string;
+  scheduledAt: string;
+  status: "taken" | "skipped" | "unsure";
+  confirmedAt: string;
+  note?: string;
+};
+
 const DB_NAME = "dailynote";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const NOTES = "notes";
 const ACTIVITIES = "activities";
+const MEDICATIONS = "medications";
+const DOSE_EVENTS = "doseEvents";
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -35,6 +59,16 @@ function openDb(): Promise<IDBDatabase> {
         const store = db.createObjectStore(ACTIVITIES, { keyPath: "id" });
         store.createIndex("at", "at");
         store.createIndex("noteId", "noteId");
+      }
+      if (!db.objectStoreNames.contains(MEDICATIONS)) {
+        const store = db.createObjectStore(MEDICATIONS, { keyPath: "id" });
+        store.createIndex("active", "active");
+        store.createIndex("name", "name");
+      }
+      if (!db.objectStoreNames.contains(DOSE_EVENTS)) {
+        const store = db.createObjectStore(DOSE_EVENTS, { keyPath: "id" });
+        store.createIndex("scheduledAt", "scheduledAt");
+        store.createIndex("medicationId", "medicationId");
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -80,4 +114,26 @@ export async function getActivities(): Promise<Activity[]> {
 export async function saveActivity(activity: Activity): Promise<void> {
   const db = await openDb();
   await requestResult(db, ACTIVITIES, "readwrite", (store) => store.put(activity));
+}
+
+export async function getMedications(): Promise<Medication[]> {
+  const db = await openDb();
+  const items = await requestResult(db, MEDICATIONS, "readonly", (store) => store.getAll()) as Medication[];
+  return items.sort((a, b) => a.name.localeCompare(b.name, "vi"));
+}
+
+export async function saveMedication(medication: Medication): Promise<void> {
+  const db = await openDb();
+  await requestResult(db, MEDICATIONS, "readwrite", (store) => store.put(medication));
+}
+
+export async function getDoseEvents(): Promise<DoseEvent[]> {
+  const db = await openDb();
+  const items = await requestResult(db, DOSE_EVENTS, "readonly", (store) => store.getAll()) as DoseEvent[];
+  return items.sort((a, b) => b.confirmedAt.localeCompare(a.confirmedAt));
+}
+
+export async function saveDoseEvent(event: DoseEvent): Promise<void> {
+  const db = await openDb();
+  await requestResult(db, DOSE_EVENTS, "readwrite", (store) => store.put(event));
 }
