@@ -38,7 +38,7 @@ function desiredJobs(notes: Note[], medications: Medication[], now: Date): Desir
       }
     }
 
-    const times = [...new Set((medication.times ?? []).filter(value => /^([01]\d|2[0-3]):[0-5]\\d$/.test(value)))];
+    const times = [...new Set((medication.times ?? []).filter(value => /^([01]\d|2[0-3]):[0-5]\d$/.test(value)))];
     for (const time of times) {
       const [hours, minutes] = time.split(':').map(Number);
       const start = new Date(now);
