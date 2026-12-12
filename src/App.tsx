@@ -35,7 +35,8 @@ const toLocalInput = (value?: string) => {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
 
-const PUSH_SETUP_READY = false; // Enable only after D1, Worker Secrets, and end-to-end tests are complete.\nconst PUSH_ID_KEY = 'dailynote.push.subscriptionId';
+const PUSH_SETUP_READY = false; // Enable only after D1, Worker Secrets, and end-to-end tests are complete.
+const PUSH_ID_KEY = 'dailynote.push.subscriptionId';
 const PUSH_TOKEN_KEY = 'dailynote.push.accessToken';
 
 function toBase64UrlBytes(value: string): Uint8Array {
