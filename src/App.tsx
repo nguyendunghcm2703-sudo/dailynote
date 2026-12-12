@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { clearLocalPushJobs, pausePushSync, resumePushSync, syncPushSchedules, waitForPushSync } from './pushScheduler';
 import {
   CalendarClock, Check, CheckCheck, ChevronRight, Clock3,
   FileText, History, Star, Folder, FolderPlus, Plus, Search, Settings, Sparkles, Trash2, X,
@@ -75,6 +76,7 @@ export default function App() {
   const [medications, setMedications] = useState<Medication[]>([]);
   const [doseEvents, setDoseEvents] = useState<DoseEvent[]>([]);
   const [todayItems, setTodayItems] = useState<TodayItem[]>([]);
+  const [dataReady, setDataReady] = useState(false);
   const [todayItemDraft, setTodayItemDraft] = useState("");
   const [todayItemRepeatDaily, setTodayItemRepeatDaily] = useState(false);
   const [editingTodayItemId, setEditingTodayItemId] = useState<string | null>(null);
@@ -117,6 +119,7 @@ export default function App() {
     setMedications(storedMedications);
     setDoseEvents(storedDoseEvents);
     setTodayItems(storedTodayItems);
+    setDataReady(true);
   };
 
   useEffect(() => {
@@ -133,6 +136,14 @@ export default function App() {
       document.removeEventListener('visibilitychange', syncToday);
     };
   }, []);
+
+  useEffect(() => {
+    if (!dataReady || pushStatus !== 'on') return;
+    const subscriptionId = localStorage.getItem(PUSH_ID_KEY);
+    const accessToken = localStorage.getItem(PUSH_TOKEN_KEY);
+    if (!subscriptionId || !accessToken) return;
+    void syncPushSchedules(notes, medications, subscriptionId, accessToken);
+  }, [dataReady, pushStatus, notes, medications]);
 
   useEffect(() => {
     if (showTodayItemEditor) todayItemInputRef.current?.focus();
@@ -188,6 +199,7 @@ export default function App() {
       const result = await response.json() as { subscriptionId: string };
       localStorage.setItem(PUSH_ID_KEY, result.subscriptionId);
       localStorage.setItem(PUSH_TOKEN_KEY, accessToken);
+      resumePushSync();
       setPushStatus('on');
       notify('Đã bật thông báo.');
     } catch {
@@ -201,9 +213,12 @@ export default function App() {
   const disablePush = async () => {
     if (pushBusy) return;
     if (!window.confirm('Tắt thông báo và yêu cầu xóa đăng ký cùng các lịch gửi đang chờ trên máy chủ?')) return;
+    pausePushSync();
+    await waitForPushSync();
     const subscriptionId = localStorage.getItem(PUSH_ID_KEY);
     const accessToken = localStorage.getItem(PUSH_TOKEN_KEY);
     if (!subscriptionId || !accessToken) {
+      resumePushSync();
       notify('Không tìm thấy thông tin đăng ký trên thiết bị này.');
       return;
     }
@@ -218,11 +233,13 @@ export default function App() {
       const registration = await navigator.serviceWorker.ready;
       const current = await registration.pushManager.getSubscription();
       if (current) await current.unsubscribe();
+      clearLocalPushJobs();
       localStorage.removeItem(PUSH_ID_KEY);
       localStorage.removeItem(PUSH_TOKEN_KEY);
       setPushStatus('off');
       notify('Đã tắt và xóa đăng ký thông báo trên máy chủ.');
     } catch {
+      resumePushSync();
       notify('Chưa xác nhận được việc xóa trên máy chủ. Thông tin đăng ký vẫn được giữ để bạn thử lại.');
     } finally {
       setPushBusy(false);
@@ -252,6 +269,7 @@ export default function App() {
       if (!response.ok) throw new Error('Test push failed');
       const result = await response.json() as { delivered: boolean; removed?: boolean };
       if (result.removed) {
+        clearLocalPushJobs();
         localStorage.removeItem(PUSH_ID_KEY);
         localStorage.removeItem(PUSH_TOKEN_KEY);
         setPushStatus('off');
