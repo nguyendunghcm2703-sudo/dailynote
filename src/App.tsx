@@ -227,14 +227,16 @@ export default function App() {
     }
   };
 
-  const updateTakenAt = async (event: DoseEvent, value: string) => {
+  const updateTakenAt = async (event: DoseEvent, value: string): Promise<boolean> => {
     const updated = { ...event, takenAt: value ? new Date(value).toISOString() : undefined };
     try {
       await saveDoseEvent(updated);
       setDoseEvents(items => items.map(item => item.id === event.id ? updated : item));
       notify(value ? 'Đã lưu thời gian đã uống' : 'Đã bỏ thời gian đã uống');
+      return true;
     } catch {
       notify('Chưa lưu được thời gian đã uống.');
+      return false;
     }
   };
 
@@ -328,10 +330,10 @@ export default function App() {
                   {event && editingTakenAtId === event.id && <div className="taken-at-editor">
                     <label>Thời gian đã uống (không bắt buộc)</label>
                     <input type="datetime-local" value={takenAtDraft} onChange={e => setTakenAtDraft(e.target.value)} />
-                    <button className="text-action" onClick={() => { void updateTakenAt(event, takenAtDraft); setEditingTakenAtId(null); }}>Lưu thời gian</button>
+                    <button className="text-action" onClick={() => { void updateTakenAt(event, takenAtDraft).then(saved => { if (saved) setEditingTakenAtId(null); }); }}>Lưu thời gian</button><button className="text-action" onClick={() => setEditingTakenAtId(null)}>Huỷ</button>
                   </div>}
                 </div>
-                {event && <button className="text-action taken-at-button" onClick={() => { setEditingTakenAtId(editingTakenAtId === event.id ? null : event.id); setTakenAtDraft(toLocalInput(event.takenAt)); }}>{event.takenAt ? 'Sửa giờ uống' : 'Thêm giờ uống'}</button>}
+                {event && editingTakenAtId !== event.id && <button className="text-action taken-at-button" onClick={() => { setTakenAtDraft(toLocalInput(event.takenAt)); setEditingTakenAtId(event.id); }}>{event.takenAt ? 'Sửa giờ uống' : 'Thêm giờ uống'}</button>}
               </article>;
             })}</div>
           </section>}
