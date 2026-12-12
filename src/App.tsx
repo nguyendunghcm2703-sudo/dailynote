@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarClock, Check, CheckCheck, ChevronRight, Clock3,
   FileText, History, Pin, Plus, Search, Settings, Sparkles, Trash2, X,
-  Pill, Sun, CalendarDays, Bell, CheckCircle2, Pencil
+  Pill, Sun, Bell, CheckCircle2, Pencil
 } from 'lucide-react';
 import {
   deleteNote, getActivities, getNotes, saveActivity, saveNote,
