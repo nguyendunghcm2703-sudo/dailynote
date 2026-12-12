@@ -17,7 +17,7 @@ Only the minimum technical data required for Web Push:
 
 Never send note IDs, medication IDs, note text, medication names, dosage, or reminder descriptions. Push payloads must stay generic, such as "DailyNote: Bạn có một lời nhắc."
 
-Cloudflare and the push service necessarily process network connection and routing metadata to deliver requests. DailyNote does not intentionally write IP addresses, user-agent strings, or note contents into the D1 schema. Operational platform logs are separate and must be reviewed/configured under the account's retention controls.
+Cloudflare and the push service necessarily process network connection and routing metadata to deliver requests. DailyNote does not intentionally write IP addresses, user-agent strings, or note contents into the D1 schema. Operational platform logs are separate and must be reviewed/configured under the account's retention controls. Add Cloudflare rate-limiting rules for the public subscribe route and the test route; do not build an application-level IP database just to rate-limit users.
 
 ## Encryption and authentication
 
