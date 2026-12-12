@@ -50,6 +50,7 @@ export default function App() {
   const [medicationName, setMedicationName] = useState('');
   const [medicationDosage, setMedicationDosage] = useState('');
   const [medicationReminderAt, setMedicationReminderAt] = useState('');
+  const [medicationTimes, setMedicationTimes] = useState<string[]>(['']);
   const [editingTakenAtId, setEditingTakenAtId] = useState<string | null>(null);
   const [takenAtDraft, setTakenAtDraft] = useState('');
   const [medicationInstructions, setMedicationInstructions] = useState('');
@@ -165,6 +166,7 @@ export default function App() {
     const medication: Medication = {
       id: old?.id ?? makeId(), name, dosage: dosage || undefined,
       reminderAt: medicationReminderAt ? new Date(medicationReminderAt).toISOString() : undefined,
+      times: medicationTimes.map(value => value.trim()).filter(Boolean).slice(0, 2),
       instructions: medicationInstructions.trim() || undefined,
       createdAt: old?.createdAt ?? now, updatedAt: now, active: old?.active ?? true
     };
@@ -174,6 +176,7 @@ export default function App() {
       setMedicationName('');
       setMedicationDosage('');
       setMedicationReminderAt('');
+      setMedicationTimes(['']);
       setMedicationInstructions('');
       setEditingMedicationId(null);
       setShowMedicationForm(false);
@@ -190,6 +193,7 @@ export default function App() {
     setMedicationName(medication.name);
     setMedicationDosage(medication.dosage || '');
     setMedicationReminderAt(toLocalInput(medication.reminderAt));
+    setMedicationTimes(medication.times?.length ? medication.times.slice(0, 2) : ['']);
     setMedicationInstructions(medication.instructions || '');
     setShowMedicationForm(true);
   };
@@ -199,28 +203,33 @@ export default function App() {
     setMedicationName('');
     setMedicationDosage('');
     setMedicationReminderAt('');
+    setMedicationTimes(['']);
     setMedicationInstructions('');
     setShowMedicationForm(false);
   };
 
-  const toggleMedicationToday = async (medication: Medication) => {
+  const toggleMedicationToday = async (medication: Medication, slotTime = '') => {
     const dateKey = localDateKey(new Date());
-    const eventId = medication.id + ':' + dateKey;
-    const existing = doseEvents.find(event => event.id === eventId || (event.medicationId === medication.id && event.dateKey === dateKey));
+    const slotKey = slotTime || 'unscheduled';
+    const eventId = medication.id + ':' + dateKey + ':' + slotKey;
+    const existing = doseEvents.find(event =>
+      event.medicationId === medication.id && event.dateKey === dateKey &&
+      (event.slotTime || '') === slotTime
+    ) ?? doseEvents.find(event => event.id === medication.id + ':' + dateKey && event.medicationId === medication.id && event.dateKey === dateKey && !slotTime);
     try {
       if (existing) {
         await deleteDoseEvent(existing.id);
         setDoseEvents(items => items.filter(event => event.id !== existing.id));
-        notify('Đã bỏ xác nhận');
+        notify('Đã bỏ xác nhận lần này');
       } else {
         const event: DoseEvent = {
           id: eventId, medicationId: medication.id, medicationName: medication.name,
-          dosage: medication.dosage || '', dateKey, status: 'taken',
-          confirmedAt: new Date().toISOString()
+          dosage: medication.dosage || '', dateKey, slotTime: slotTime || undefined,
+          status: 'taken', confirmedAt: new Date().toISOString()
         };
         await saveDoseEvent(event);
         setDoseEvents(items => [event, ...items]);
-        notify('Đã ghi nhận thời gian xác nhận');
+        notify('Đã ghi nhận lần uống này');
       }
     } catch {
       notify('Chưa cập nhật được xác nhận. Vui lòng thử lại.');
@@ -315,26 +324,32 @@ export default function App() {
           </section>
 
           {medications.filter(item => item.active).length > 0 && <section className="section-block">
-            <div className="section-title"><div><span className="section-icon"><Pill size={17}/></span><h3>Thuốc hôm nay</h3></div><span className="count">{medications.filter(item => item.active).length}</span></div><p className="medication-daily-hint">Đánh dấu để lưu thời gian xác nhận. Nếu không nhập giờ uống thực tế, mốc xác nhận vẫn được giữ lại.</p>
-            <div className="note-list">{medications.filter(item => item.active).map(medication => {
-              const event = doseEvents.find(item => item.medicationId === medication.id && (item.dateKey === today || (!item.dateKey && item.scheduledAt && localDateKey(new Date(item.scheduledAt)) === today)));
-              return <article className={event ? 'note-row completed' : 'note-row'} key={medication.id}>
-                <button className={event ? 'check-button checked' : 'check-button'} aria-label={event ? 'Bỏ xác nhận đã uống' : 'Xác nhận đã uống'} onClick={() => void toggleMedicationToday(medication)}>{event ? <Check size={15}/> : <span/>}</button>
-                <div className="note-body">
-                  <div className="note-text">{medication.name}</div>
-                  <div className="note-meta">
-                    {medication.dosage && <span>{medication.dosage}</span>}
-                    {event ? <span><CheckCheck size={13}/>Xác nhận lúc {timeLabel(event.confirmedAt)}</span> : <span>Chưa xác nhận</span>}
-                    {event?.takenAt && <span>Đã uống lúc {timeLabel(event.takenAt)}</span>}
+            <div className="section-title"><div><span className="section-icon"><Pill size={17}/></span><h3>Thuốc hôm nay</h3></div><span className="count">{medications.filter(item => item.active).length}</span></div>
+            <p className="medication-daily-hint">Mỗi giờ đã cài là một lần riêng. Bạn có thể xác nhận, sửa hoặc bỏ xác nhận từng lần.</p>
+            <div className="note-list">{medications.filter(item => item.active).flatMap(medication => {
+              const slots = medication.times?.length ? medication.times : [''];
+              return slots.map(slotTime => {
+                const event = doseEvents.find(item => item.medicationId === medication.id && item.dateKey === today && (item.slotTime || '') === slotTime)
+                  ?? doseEvents.find(item => !item.dateKey && item.medicationId === medication.id && item.scheduledAt && localDateKey(new Date(item.scheduledAt)) === today && !slotTime);
+                return <article className={event ? 'note-row completed' : 'note-row'} key={medication.id + '-' + (slotTime || 'unscheduled')}>
+                  <button className={event ? 'check-button checked' : 'check-button'} aria-label={event ? 'Bỏ xác nhận lần này' : 'Xác nhận lần này'} onClick={() => void toggleMedicationToday(medication, slotTime)}>{event ? <Check size={15}/> : <span/>}</button>
+                  <div className="note-body">
+                    <div className="note-text">{medication.name}{slotTime ? <span className="daily-dose-time"> · {slotTime}</span> : null}</div>
+                    <div className="note-meta">
+                      {medication.dosage && <span>{medication.dosage}</span>}
+                      {event ? <span><CheckCheck size={13}/>Xác nhận lúc {timeLabel(event.confirmedAt)}</span> : <span>Chưa xác nhận</span>}
+                      {event?.takenAt && <span>Đã uống lúc {timeLabel(event.takenAt)}</span>}
+                    </div>
+                    {event && editingTakenAtId === event.id && <div className="taken-at-editor">
+                      <label>Thời gian đã uống (không bắt buộc)</label>
+                      <input type="datetime-local" value={takenAtDraft} onChange={e => setTakenAtDraft(e.target.value)} />
+                      <button className="text-action" onClick={() => { void updateTakenAt(event, takenAtDraft).then(saved => { if (saved) setEditingTakenAtId(null); }); }}>Lưu thời gian</button>
+                      <button className="text-action" onClick={() => setEditingTakenAtId(null)}>Huỷ</button>
+                    </div>}
                   </div>
-                  {event && editingTakenAtId === event.id && <div className="taken-at-editor">
-                    <label>Thời gian đã uống (không bắt buộc)</label>
-                    <input type="datetime-local" value={takenAtDraft} onChange={e => setTakenAtDraft(e.target.value)} />
-                    <button className="text-action" onClick={() => { void updateTakenAt(event, takenAtDraft).then(saved => { if (saved) setEditingTakenAtId(null); }); }}>Lưu thời gian</button><button className="text-action" onClick={() => setEditingTakenAtId(null)}>Huỷ</button>
-                  </div>}
-                </div>
-                {event && editingTakenAtId !== event.id && <button className="text-action taken-at-button" onClick={() => { setTakenAtDraft(toLocalInput(event.takenAt)); setEditingTakenAtId(event.id); }}>{event.takenAt ? 'Sửa giờ uống' : 'Thêm giờ uống'}</button>}
-              </article>;
+                  {event && editingTakenAtId !== event.id && <button className="text-action taken-at-button" onClick={() => { setTakenAtDraft(toLocalInput(event.takenAt)); setEditingTakenAtId(event.id); }}>{event.takenAt ? 'Sửa giờ uống' : 'Thêm giờ uống'}</button>}
+                </article>;
+              });
             })}</div>
           </section>}
 
@@ -359,13 +374,20 @@ export default function App() {
 
         {tab === 'medication' && <section className="section-block medication-page">
           <div className="medication-intro">
-            <div><span className="capture-kicker">THEO DÕI THUỐC</span><h2>Lịch uống của bạn</h2><p>Thêm tên thuốc là đủ. Lịch nhắc và thời gian uống thực tế đều không bắt buộc.</p></div>
+            <div><span className="capture-kicker">THEO DÕI THUỐC</span><h2>Lịch uống của bạn</h2><p>Thêm tối đa hai giờ uống mỗi ngày. Bạn có thể sửa hoặc xóa lịch bất cứ lúc nào.</p></div>
             <button className="primary-button" onClick={() => showMedicationForm ? cancelMedicationEdit() : setShowMedicationForm(true)}><Plus size={16}/>{showMedicationForm ? 'Đóng' : 'Thêm thuốc'}</button>
           </div>
           {showMedicationForm && <div className="medication-form">
             <div className="medication-form-title">{editingMedicationId ? 'Chỉnh sửa thuốc' : 'Thêm thuốc mới'}</div>
             <label>Tên thuốc<input value={medicationName} onChange={e => setMedicationName(e.target.value)} placeholder="Ví dụ: Vitamin..." /></label>
             <label>Liều dùng (không bắt buộc)<input value={medicationDosage} onChange={e => setMedicationDosage(e.target.value)} placeholder="Ví dụ: 1 viên" /></label>
+            <div className="medication-times-field">
+              <div className="medication-times-heading"><span>Giờ uống trong ngày (không bắt buộc)</span>{medicationTimes.length < 2 && <button type="button" className="text-action" onClick={() => setMedicationTimes(items => [...items, ''])}><Plus size={13}/>Thêm giờ thứ hai</button>}</div>
+              {medicationTimes.map((time, index) => <div className="medication-time-input" key={index}>
+                <label>{index === 0 ? 'Lần 1' : 'Lần 2'}<input type="time" value={time} onChange={e => setMedicationTimes(items => items.map((item, i) => i === index ? e.target.value : item))} /></label>
+                {index > 0 && <button type="button" className="text-action" onClick={() => setMedicationTimes(items => items.filter((_, i) => i !== index))}>Xóa giờ này</button>}
+              </div>)}
+            </div>
             <label>Ngày giờ nhắc một lần (không bắt buộc)<input type="datetime-local" value={medicationReminderAt} onChange={e => setMedicationReminderAt(e.target.value)} /></label>
             <label>Ghi chú (không bắt buộc)<input value={medicationInstructions} onChange={e => setMedicationInstructions(e.target.value)} placeholder="Ví dụ: theo đơn / sau bữa ăn" /></label>
             <div className="medication-form-actions"><button className="text-action" onClick={cancelMedicationEdit}>Huỷ</button><button className="primary-button" disabled={savingMedication || !medicationName.trim()} onClick={() => void addMedication()}>{savingMedication ? 'Đang lưu...' : editingMedicationId ? 'Lưu thay đổi' : 'Thêm thuốc'}</button></div>
@@ -373,7 +395,7 @@ export default function App() {
           <div className="medication-safety"><Bell size={15}/> Phiên bản này chưa gửi thông báo khi bạn đóng ứng dụng. Hãy dùng lời nhắc của thiết bị cho các giờ quan trọng.</div>
           {medications.filter(item => item.active).length ? <div className="medication-list">
             {medications.filter(item => item.active).map(medication => <article className="medication-card" key={medication.id}>
-              <div className="medication-card-head"><div><strong>{medication.name}</strong><span>{[medication.dosage, medication.instructions, medication.reminderAt ? 'Nhắc một lần: ' + dateLabel(medication.reminderAt) + ' · ' + timeLabel(medication.reminderAt) : ''].filter(Boolean).join(' · ') || 'Chưa đặt lịch nhắc'}</span></div><div className="medication-card-actions"><button className="text-action" onClick={() => startEditMedication(medication)}>Sửa</button><button className="text-action" onClick={() => void setMedicationActive(medication, false)}>Tạm ngưng</button><button className="text-action" onClick={() => void removeMedication(medication)}>Xóa</button></div></div>
+              <div className="medication-card-head"><div><strong>{medication.name}</strong><span>{[medication.dosage, medication.times?.length ? 'Giờ hằng ngày: ' + medication.times.join(' · ') : '', medication.instructions, medication.reminderAt ? 'Nhắc một lần: ' + dateLabel(medication.reminderAt) + ' · ' + timeLabel(medication.reminderAt) : ''].filter(Boolean).join(' · ') || 'Chưa đặt giờ uống'}</span></div><div className="medication-card-actions"><button className="text-action" onClick={() => startEditMedication(medication)}>Sửa</button><button className="text-action" onClick={() => void setMedicationActive(medication, false)}>Tạm ngưng</button><button className="text-action" onClick={() => void removeMedication(medication)}>Xóa</button></div></div>
             </article>)}
           </div> : <div className="empty-card medication-empty"><span className="empty-illustration"><Pill size={22}/></span><div><strong>Chưa có thuốc nào</strong><p>Thêm tên thuốc. Lịch nhắc và thời gian uống đều có thể để trống.</p></div></div>}
           {medications.some(item => !item.active) && <section className="section-block"><div className="section-title"><div><h3>Lịch đã tạm ngưng</h3></div></div><div className="note-list">{medications.filter(item => !item.active).map(item => <div className="inactive-medication" key={item.id}><div><strong>{item.name}</strong><span>{item.dosage}</span></div><div className="medication-card-actions"><button className="text-action" onClick={() => startEditMedication(item)}>Sửa</button><button className="text-action" onClick={() => void setMedicationActive(item, true)}>Kích hoạt lại</button><button className="text-action" onClick={() => void removeMedication(item)}>Xóa</button></div></div>)}</div></section>}
