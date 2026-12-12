@@ -35,6 +35,22 @@ const toLocalInput = (value?: string) => {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
 
+const PUSH_ID_KEY = 'dailynote.push.subscriptionId';
+const PUSH_TOKEN_KEY = 'dailynote.push.accessToken';
+
+function toBase64UrlBytes(value: string): Uint8Array {
+  const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
+  const binary = atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '='));
+  return Uint8Array.from(binary, char => char.charCodeAt(0));
+}
+
+function createPushAccessToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  let binary = '';
+  bytes.forEach(byte => { binary += String.fromCharCode(byte); });
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
 export default function App() {
   const [tab, setTab] = useState<Tab>('today');
   const [notes, setNotes] = useState<Note[]>([]);
@@ -48,6 +64,12 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
+  const [pushStatus, setPushStatus] = useState<'off' | 'on' | 'unsupported' | 'denied'>(() => {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'unsupported';
+    if (Notification.permission === 'denied') return 'denied';
+    return localStorage.getItem(PUSH_ID_KEY) && localStorage.getItem(PUSH_TOKEN_KEY) ? 'on' : 'off';
+  });
+  const [pushBusy, setPushBusy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [medications, setMedications] = useState<Medication[]>([]);
   const [doseEvents, setDoseEvents] = useState<DoseEvent[]>([]);
@@ -125,6 +147,123 @@ export default function App() {
   const importantNotes = notes.filter(n => n.pinned);
   const visibleNoteGroups = ["Chưa phân nhóm", "Cá nhân", "Gia đình", "Công việc", ...noteGroups.map(group => group.name)]
     .filter((name, index, items) => items.indexOf(name) === index);
+
+  const enablePush = async () => {
+    if (pushBusy || pushStatus === 'on') return;
+    const accepted = window.confirm(
+      'Để gửi thông báo, DailyNote sẽ gửi Push Subscription (địa chỉ nhận thông báo và khóa kỹ thuật) lên Cloudflare. Dữ liệu này được mã hóa khi lưu. Ghi chú, tên thuốc và nội dung lịch nhắc không được gửi. Cloudflare vẫn xử lý thông tin kết nối kỹ thuật khi nhận yêu cầu. Bạn có đồng ý không?'
+    );
+    if (!accepted) return;
+    if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+      notify('Thiết bị hoặc trình duyệt chưa hỗ trợ Web Push.');
+      return;
+    }
+    setPushBusy(true);
+    let browserSubscription: PushSubscription | null = null;
+    try {
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') {
+        setPushStatus(permission === 'denied' ? 'denied' : 'off');
+        notify('Bạn chưa cấp quyền thông báo.');
+        return;
+      }
+      const configResponse = await fetch('/api/push/config', { cache: 'no-store' });
+      if (!configResponse.ok) throw new Error('Push service is not configured');
+      const config = await configResponse.json() as { enabled: boolean; publicKey?: string };
+      if (!config.enabled || !config.publicKey) throw new Error('Push service is not configured');
+
+      const registration = await navigator.serviceWorker.ready;
+      browserSubscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: toBase64UrlBytes(config.publicKey)
+      });
+      const accessToken = createPushAccessToken();
+      const response = await fetch('/api/push/subscribe', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ subscription: browserSubscription.toJSON(), accessToken })
+      });
+      if (!response.ok) throw new Error('Could not save push subscription');
+      const result = await response.json() as { subscriptionId: string };
+      localStorage.setItem(PUSH_ID_KEY, result.subscriptionId);
+      localStorage.setItem(PUSH_TOKEN_KEY, accessToken);
+      setPushStatus('on');
+      notify('Đã bật thông báo.');
+    } catch {
+      if (browserSubscription) await browserSubscription.unsubscribe().catch(() => false);
+      notify('Chưa bật được thông báo. Bạn có thể thử lại sau.');
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const disablePush = async () => {
+    if (pushBusy) return;
+    if (!window.confirm('Tắt thông báo và yêu cầu xóa đăng ký cùng các lịch gửi đang chờ trên máy chủ?')) return;
+    const subscriptionId = localStorage.getItem(PUSH_ID_KEY);
+    const accessToken = localStorage.getItem(PUSH_TOKEN_KEY);
+    if (!subscriptionId || !accessToken) {
+      notify('Không tìm thấy thông tin đăng ký trên thiết bị này.');
+      return;
+    }
+    setPushBusy(true);
+    try {
+      const response = await fetch('/api/push/unsubscribe', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + accessToken },
+        body: JSON.stringify({ subscriptionId })
+      });
+      if (!response.ok) throw new Error('Server deletion failed');
+      const registration = await navigator.serviceWorker.ready;
+      const current = await registration.pushManager.getSubscription();
+      if (current) await current.unsubscribe();
+      localStorage.removeItem(PUSH_ID_KEY);
+      localStorage.removeItem(PUSH_TOKEN_KEY);
+      setPushStatus('off');
+      notify('Đã tắt và xóa đăng ký thông báo trên máy chủ.');
+    } catch {
+      notify('Chưa xác nhận được việc xóa trên máy chủ. Thông tin đăng ký vẫn được giữ để bạn thử lại.');
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const sendPushTest = async () => {
+    if (pushBusy) return;
+    const subscriptionId = localStorage.getItem(PUSH_ID_KEY);
+    const accessToken = localStorage.getItem(PUSH_TOKEN_KEY);
+    if (!subscriptionId || !accessToken) {
+      setPushStatus('off');
+      notify('Chưa có đăng ký thông báo trên thiết bị này.');
+      return;
+    }
+    setPushBusy(true);
+    try {
+      const response = await fetch('/api/push/test', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + accessToken },
+        body: JSON.stringify({ subscriptionId })
+      });
+      if (response.status === 429) {
+        notify('Vui lòng chờ một phút trước khi gửi thử lại.');
+        return;
+      }
+      if (!response.ok) throw new Error('Test push failed');
+      const result = await response.json() as { delivered: boolean; removed?: boolean };
+      if (result.removed) {
+        localStorage.removeItem(PUSH_ID_KEY);
+        localStorage.removeItem(PUSH_TOKEN_KEY);
+        setPushStatus('off');
+        notify('Đăng ký đã hết hiệu lực và được xóa.');
+      } else {
+        notify('Đã yêu cầu gửi thông báo thử.');
+      }
+    } catch {
+      notify('Chưa gửi được thông báo thử.');
+    } finally {
+      setPushBusy(false);
+    }
+  };
 
   const notify = (message: string) => {
     setToast(message);
@@ -551,9 +690,9 @@ export default function App() {
         {tab === 'settings' && <section className="section-block settings-page">
           <section className="settings-card">
             <div className="settings-card-heading"><Bell size={22}/><div><h2>Thông báo nhắc nhở</h2><p>Nhận thông báo từ DailyNote khi đến lịch nhắc.</p></div></div>
-            <div className="settings-status"><span>Trạng thái</span><strong>Chưa bật</strong></div>
-            <p className="settings-description">Chức năng Web Push đang được chuẩn bị. DailyNote chưa đăng ký thiết bị và chưa gửi thông tin Push lên máy chủ.</p>
-            <button className="primary-button" type="button" disabled aria-disabled="true">Chưa khả dụng</button>
+            <div className="settings-status"><span>Trạng thái</span><strong>{pushStatus === 'on' ? 'Đang bật' : pushStatus === 'denied' ? 'Đã bị chặn trong trình duyệt' : pushStatus === 'unsupported' ? 'Thiết bị chưa hỗ trợ' : 'Chưa bật'}</strong></div>
+            <p className="settings-description">Chỉ khi bạn chủ động bật, DailyNote mới gửi Push Subscription lên Cloudflare. Dữ liệu này được mã hóa khi lưu. Ghi chú, tên thuốc và nội dung lịch nhắc không được gửi.</p>
+            {pushStatus === 'on' ? <div className="settings-actions"><button className="primary-button" type="button" onClick={() => void sendPushTest()} disabled={pushBusy}>{pushBusy ? 'Đang xử lý…' : 'Gửi thông báo thử'}</button><button className="secondary-button" type="button" onClick={() => void disablePush()} disabled={pushBusy}>Tắt và xóa đăng ký</button></div> : <button className="primary-button" type="button" onClick={() => void enablePush()} disabled={pushBusy || pushStatus === 'unsupported' || pushStatus === 'denied'}>{pushBusy ? 'Đang xử lý…' : 'Bật thông báo'}</button>}
           </section>
           <section className="settings-card privacy-card">
             <div className="settings-card-heading"><Settings size={22}/><div><h2>Quyền riêng tư</h2><p>Dữ liệu cá nhân tiếp tục được lưu trên thiết bị.</p></div></div>
