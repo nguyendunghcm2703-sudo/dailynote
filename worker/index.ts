@@ -77,7 +77,8 @@ function validPushEndpoint(value: unknown): value is string {
 
 function sameOrigin(request: Request): boolean {
   const origin = request.headers.get("Origin");
-  if (!origin) return false;
+  // The read-only public-key endpoint may be requested without an Origin header by browsers.
+  if (!origin) return request.method === "GET";
   try {
     return new URL(origin).origin === new URL(request.url).origin;
   } catch {
@@ -86,10 +87,10 @@ function sameOrigin(request: Request): boolean {
 }
 
 async function readJson(request: Request): Promise<Record<string, unknown> | null> {
-  const length = Number(request.headers.get("content-length") || 0);
-  if (length > 8192) return null;
   try {
-    const body = await request.json() as Record<string, unknown>;
+    const raw = await request.text();
+    if (raw.length > 8192) return null;
+    const body = JSON.parse(raw) as Record<string, unknown>;
     return body && typeof body === "object" && !Array.isArray(body) ? body : null;
   } catch {
     return null;
