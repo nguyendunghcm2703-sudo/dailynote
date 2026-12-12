@@ -181,13 +181,22 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
 
   if (url.pathname === "/api/push/schedule") {
     const dueAt = body.dueAt;
+    const jobId = body.jobId;
     if (typeof dueAt !== "number" || !Number.isSafeInteger(dueAt) || dueAt < Date.now() - 60_000 || dueAt > Date.now() + 366 * 24 * 60 * 60 * 1000) {
       return json({ error: "Invalid reminder time" }, 400);
     }
-    const jobId = crypto.randomUUID();
+    if (typeof jobId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId)) {
+      return json({ error: "Invalid reminder job" }, 400);
+    }
     await env.DB.prepare(
-      "INSERT INTO push_reminder_jobs (job_id, subscription_id, due_at, status, created_at) VALUES (?, ?, ?, 'pending', ?)",
+      "INSERT OR IGNORE INTO push_reminder_jobs (job_id, subscription_id, due_at, status, created_at) VALUES (?, ?, ?, 'pending', ?)",
     ).bind(jobId, subscriptionId, dueAt, Date.now()).run();
+    const saved = await env.DB.prepare(
+      "SELECT subscription_id, due_at, status FROM push_reminder_jobs WHERE job_id = ?",
+    ).bind(jobId).first<{ subscription_id: string; due_at: number; status: string }>();
+    if (!saved || saved.subscription_id !== subscriptionId || saved.due_at !== dueAt || saved.status !== "pending") {
+      return json({ error: "Reminder job conflict" }, 409);
+    }
     return json({ jobId });
   }
 
