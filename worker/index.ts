@@ -144,14 +144,19 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
 
   const subscriptionId = body.subscriptionId;
   if (typeof subscriptionId !== "string" || subscriptionId.length > 64) return json({ error: "Invalid request" }, 400);
-  const row = await authorizedRow(request, env, subscriptionId);
-  if (!row) return json({ error: "Not found" }, 404);
-
   if (url.pathname === "/api/push/unsubscribe") {
-    await env.DB.prepare("DELETE FROM push_reminder_jobs WHERE subscription_id = ?").bind(subscriptionId).run();
-    await env.DB.prepare("DELETE FROM push_subscriptions WHERE subscription_id = ?").bind(subscriptionId).run();
+    const token = request.headers.get("Authorization")?.replace(/^Bearer\\s+/i, "");
+    if (!token || token.length < 40 || token.length > 128) return json({ error: "Not found" }, 404);
+    const tokenHash = await digest(token);
+    await env.DB.prepare(
+      "DELETE FROM push_reminder_jobs WHERE subscription_id = ? AND EXISTS (SELECT 1 FROM push_subscriptions WHERE subscription_id = ? AND token_hash = ?)",
+    ).bind(subscriptionId, subscriptionId, tokenHash).run();
+    await env.DB.prepare("DELETE FROM push_subscriptions WHERE subscription_id = ? AND token_hash = ?").bind(subscriptionId, tokenHash).run();
     return json({ deleted: true });
   }
+
+  const row = await authorizedRow(request, env, subscriptionId);
+  if (!row) return json({ error: "Not found" }, 404);
 
   if (url.pathname === "/api/push/test") {
     const now = Date.now();
