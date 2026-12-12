@@ -191,8 +191,11 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
 
   if (url.pathname === "/api/push/test") {
     const now = Date.now();
-    if (row.last_test_at && now - row.last_test_at < 60_000) return json({ error: "Please wait before trying again" }, 429);
-    await env.DB.prepare("UPDATE push_subscriptions SET last_test_at = ? WHERE subscription_id = ?").bind(now, subscriptionId).run();
+    // Claim the one-minute test window atomically so concurrent requests cannot bypass the limit.
+    const rateLimit = await env.DB.prepare(
+      "UPDATE push_subscriptions SET last_test_at = ? WHERE subscription_id = ? AND (last_test_at IS NULL OR last_test_at <= ?)",
+    ).bind(now, subscriptionId, now - 60_000).run();
+    if (!rateLimit.meta.changes) return json({ error: "Please wait before trying again" }, 429);
     try {
       const subscription = await decryptSubscription(env, row.encrypted_subscription);
       const delivered = await sendPushNotification(
