@@ -151,6 +151,11 @@ export function syncPushSchedules(
     }
   })().finally(() => {
     activeSync = null;
+    if (pendingSync && !paused) {
+      const next = pendingSync;
+      pendingSync = null;
+      void syncPushSchedules(next.notes, next.medications, next.subscriptionId, next.accessToken);
+    }
   });
   return activeSync;
 }
