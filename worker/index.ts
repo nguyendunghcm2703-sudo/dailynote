@@ -162,9 +162,10 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     const encrypted = await encryptSubscription(env, sub);
     // The token hash is unique. Repeating a subscribe request after a lost response
     // returns the original ID instead of creating an orphaned second registration.
+    const now = Date.now();
     await env.DB.prepare(
-      "INSERT OR IGNORE INTO push_subscriptions (subscription_id, encrypted_subscription, encryption_key_version, created_at, updated_at, token_hash) VALUES (?, ?, 1, ?, ?, ?)",
-    ).bind(proposedSubscriptionId, encrypted, Date.now(), Date.now(), tokenHash).run();
+      "INSERT INTO push_subscriptions (subscription_id, encrypted_subscription, encryption_key_version, created_at, updated_at, token_hash) VALUES (?, ?, 1, ?, ?, ?) ON CONFLICT(token_hash) DO UPDATE SET encrypted_subscription = excluded.encrypted_subscription, encryption_key_version = excluded.encryption_key_version, updated_at = excluded.updated_at",
+    ).bind(proposedSubscriptionId, encrypted, now, now, tokenHash).run();
     const saved = await env.DB.prepare(
       "SELECT subscription_id FROM push_subscriptions WHERE token_hash = ?",
     ).bind(tokenHash).first<{ subscription_id: string }>();
