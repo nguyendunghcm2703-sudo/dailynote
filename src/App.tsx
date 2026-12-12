@@ -39,10 +39,10 @@ const PUSH_SETUP_READY = false; // Enable only after D1, Worker Secrets, and end
 const PUSH_ID_KEY = 'dailynote.push.subscriptionId';
 const PUSH_TOKEN_KEY = 'dailynote.push.accessToken';
 
-function toBase64UrlBytes(value: string): Uint8Array {
+function toBase64UrlBytes(value: string): ArrayBuffer {
   const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
   const binary = atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '='));
-  return Uint8Array.from(binary, char => char.charCodeAt(0));
+  return Uint8Array.from(binary, char => char.charCodeAt(0)).buffer as ArrayBuffer;
 }
 
 function createPushAccessToken(): string {
