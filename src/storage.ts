@@ -43,6 +43,7 @@ export type TodayItem = {
   completedAt?: string;
   repeatDaily?: boolean;
   recurringFromId?: string;
+  skippedDateKeys?: string[];
 };
 
 export type DoseEvent = {
