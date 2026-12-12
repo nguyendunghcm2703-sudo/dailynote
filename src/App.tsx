@@ -189,7 +189,10 @@ export default function App() {
         userVisibleOnly: true,
         applicationServerKey: toBase64UrlBytes(config.publicKey)
       });
-      const accessToken = createPushAccessToken();
+      const accessToken = localStorage.getItem(PUSH_TOKEN_KEY) || createPushAccessToken();
+      // Persist the capability before the request. If the response is lost after D1 commits,
+      // the next attempt reuses this token and the Worker returns the same registration.
+      localStorage.setItem(PUSH_TOKEN_KEY, accessToken);
       const response = await fetch('/api/push/subscribe', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -198,12 +201,12 @@ export default function App() {
       if (!response.ok) throw new Error('Could not save push subscription');
       const result = await response.json() as { subscriptionId: string };
       localStorage.setItem(PUSH_ID_KEY, result.subscriptionId);
-      localStorage.setItem(PUSH_TOKEN_KEY, accessToken);
       resumePushSync();
       setPushStatus('on');
       notify('Đã bật thông báo.');
     } catch {
-      if (browserSubscription) await browserSubscription.unsubscribe().catch(() => false);
+      // Keep the browser subscription and capability token: the server may have committed
+      // the registration even if the response was lost. A retry can safely recover it.
       notify('Chưa bật được thông báo. Bạn có thể thử lại sau.');
     } finally {
       setPushBusy(false);
