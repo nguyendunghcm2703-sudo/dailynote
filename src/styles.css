@@ -50,3 +50,9 @@
   .dose-actions{width:100%;justify-content:flex-start}
   .dose-action{padding:7px 10px}
 }
+
+.taken-at-editor{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px;padding:9px;background:#f7f8f5;border-radius:8px}
+.taken-at-editor label{font-size:9px;color:#7e897f}
+.taken-at-editor input{max-width:190px;border:1px solid #e5eae2;border-radius:6px;padding:6px;font-size:10px;color:var(--ink);background:#fff}
+.taken-at-button{white-space:nowrap;font-size:9px;align-self:center}
+@media(max-width:650px){.taken-at-button{font-size:8px;padding-left:3px}.taken-at-editor input{max-width:100%;width:100%}}
