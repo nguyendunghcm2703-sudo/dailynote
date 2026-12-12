@@ -24,6 +24,7 @@ Cloudflare and the push service necessarily process network connection and routi
 - D1 stores only AES-GCM ciphertext for the PushSubscription.
 - The encryption key and VAPID private key are Cloudflare Worker Secrets and must never be committed to Git.
 - The client stores a random capability token locally. The Worker stores only its SHA-256 hash.
+- If the browser has to create a replacement PushSubscription, retrying registration refreshes the encrypted endpoint for the same capability instead of leaving the old endpoint in D1.
 - Mutating API routes require same-origin POST requests and the per-subscription capability token.
 - Push endpoints are restricted to HTTPS endpoints from known browser push services.
 - The test endpoint is rate-limited to one request per subscription per minute.
