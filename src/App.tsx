@@ -82,6 +82,7 @@ export default function App() {
   const [medicationInstructions, setMedicationInstructions] = useState('');
   const [savingMedication, setSavingMedication] = useState(false);
   const captureInputRef = useRef<HTMLTextAreaElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const refresh = async () => {
     const [storedNotes, storedActivities, storedMedications, storedDoseEvents, storedNoteGroups] = await Promise.all([
@@ -99,7 +100,7 @@ export default function App() {
       const existsToday = storedTodayItems.some(item => item.recurringFromId === template.id && item.dateKey === todayKey);
       if (template.dateKey !== todayKey && !existsToday) {
         const occurrence: TodayItem = {
-          id: makeId(), content: template.content, dateKey: todayKey,
+          id: template.id + ':daily:' + todayKey, content: template.content, dateKey: todayKey,
           createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
           recurringFromId: template.id
         };
@@ -133,6 +134,18 @@ export default function App() {
   useEffect(() => {
     if (showTodayItemEditor) todayItemInputRef.current?.focus();
   }, [showTodayItemEditor]);
+
+  useEffect(() => {
+    const handleSearchShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setTab('notes');
+        window.setTimeout(() => searchInputRef.current?.focus(), 0);
+      }
+    };
+    window.addEventListener('keydown', handleSearchShortcut);
+    return () => window.removeEventListener('keydown', handleSearchShortcut);
+  }, []);
 
   const today = localDateKey(new Date());
   const todaysReminders = useMemo(() => notes.filter(n => !n.completedAt && !n.hiddenTodayKeys?.includes(today) && (n.todayChecklist || (n.reminderAt && localDateKey(new Date(n.reminderAt)) === today))), [notes, today]);
@@ -532,7 +545,7 @@ export default function App() {
             <div className="capture-actions"><div className="capture-left-actions"><button className={showReminder ? 'text-action selected' : 'text-action'} onClick={() => setShowReminder(!showReminder)}><CalendarClock size={17}/> {showReminder ? 'Bỏ thời gian nhắc' : 'Thêm thời gian nhắc'}</button>{editingId && <button className="text-action" onClick={cancelEdit}>Huỷ sửa</button>}</div><button className="primary-button" disabled={!content.trim() || busy} onClick={() => void addNote()}>{busy ? 'Đang lưu...' : editingId ? 'Lưu thay đổi' : 'Lưu ghi chú'} <ChevronRight size={16}/></button></div>
             <div className="note-draft-group"><label htmlFor="note-group">Nhóm</label><select id="note-group" value={draftNoteGroup} onChange={e => setDraftNoteGroup(e.target.value)}>{visibleNoteGroups.map(group => <option key={group} value={group}>{group}</option>)}</select></div>
           </section>
-          <div className="search-box"><Search size={18}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Tìm trong ghi chú..." /><kbd>⌘ K</kbd></div>
+          <div className="search-box"><Search size={18}/><input ref={searchInputRef} value={query} onChange={e => setQuery(e.target.value)} placeholder="Tìm trong ghi chú..." aria-label="Tìm trong ghi chú" /><kbd>⌘ / Ctrl K</kbd></div>
           {importantNotes.length > 0 && <section className="notes-important-block">
             <div className="section-title"><div><span className="section-icon important-icon"><Star size={18}/></span><h3>Quan trọng</h3></div><span className="count">{importantNotes.length}</span></div>
             <div className="note-list">{importantNotes.filter(note => note.content.toLocaleLowerCase("vi").includes(query.toLocaleLowerCase("vi"))).map(note => <NoteRow key={note.id} note={note} onEdit={startEdit} onComplete={toggleComplete} onPin={togglePin} onDelete={remove} onMoveGroup={moveNoteGroup} groups={visibleNoteGroups}/>)}</div>
