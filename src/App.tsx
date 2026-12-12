@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   CalendarClock, Check, CheckCheck, ChevronRight, CircleHelp, Clock3,
-  FileText, History, Menu, MoreHorizontal, Pin, Plus, Search, Settings,
-  Sparkles, Trash2, X, Pill, Sun, CalendarDays, Bell, Circle, CheckCircle2
+  FileText, History, Pin, Plus, Search, Settings,
+  Sparkles, Trash2, X, Pill, Sun, CalendarDays, Bell, CheckCircle2
 } from 'lucide-react';
 import { deleteNote, getNotes, saveNote, type Note } from './storage';
 
