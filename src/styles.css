@@ -61,3 +61,12 @@
 .medication-card-actions{display:flex;align-items:center;gap:13px;flex:0 0 auto}
 .medication-card-actions .text-action:last-child{color:#a17a73}
 @media(max-width:650px){.medication-card-actions{gap:9px}.medication-card-actions .text-action{font-size:9px}}
+
+
+.medication-times-field{grid-column:1/-1;display:grid;gap:9px}
+.medication-times-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:10px;color:#68756b;font-weight:600}
+.medication-time-input{display:flex;align-items:flex-end;gap:12px}
+.medication-time-input label{flex:1;display:grid;gap:7px;font-size:10px;color:#68756b}
+.medication-time-input input{max-width:220px}
+.daily-dose-time{font-size:10px;color:#718477;font-weight:600}
+@media(max-width:650px){.medication-times-field{grid-column:1}.medication-time-input input{max-width:none}}
