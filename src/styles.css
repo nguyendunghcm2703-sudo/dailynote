@@ -289,3 +289,7 @@ body{color:#17251c;font-size:18px}
   .content-wrap{padding:34px 28px}
   .note-text{font-size:18px}
 }
+
+.update-banner{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:#e8f0e8;border-bottom:1px solid #cbd9cb;color:#203b2a;font-size:14px}
+.update-banner button{border:0;border-radius:8px;background:#29483b;color:#fff;padding:8px 13px;font-size:14px;min-height:40px}
+.update-banner .update-dismiss{background:transparent;color:#405747}
