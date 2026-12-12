@@ -170,6 +170,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
         { publicKey: env.PUSH_PUBLIC_KEY, privateKey: env.PUSH_PRIVATE_KEY, subject: env.PUSH_SUBJECT },
       );
       if (!delivered) {
+        await env.DB.prepare("DELETE FROM push_reminder_jobs WHERE subscription_id = ?").bind(subscriptionId).run();
         await env.DB.prepare("DELETE FROM push_subscriptions WHERE subscription_id = ?").bind(subscriptionId).run();
         return json({ delivered: false, removed: true });
       }
@@ -237,6 +238,7 @@ async function deliverDueJobs(env: Env): Promise<void> {
       if (delivered) {
         await env.DB.prepare("UPDATE push_reminder_jobs SET status = 'sent', sent_at = ? WHERE job_id = ? AND status = 'pending'").bind(now, job.job_id).run();
       } else {
+        await env.DB.prepare("DELETE FROM push_reminder_jobs WHERE subscription_id = ?").bind(job.subscription_id).run();
         await env.DB.prepare("DELETE FROM push_subscriptions WHERE subscription_id = ?").bind(job.subscription_id).run();
       }
     } catch {
