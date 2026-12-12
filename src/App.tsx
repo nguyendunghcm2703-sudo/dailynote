@@ -217,7 +217,7 @@ export default function App() {
       reminderAt: medicationReminderAt ? new Date(medicationReminderAt).toISOString() : undefined,
       times: medicationTimes.map(value => value.trim()).filter(Boolean).slice(0, 2),
       instructions: medicationInstructions.trim() || undefined,
-      createdAt: old?.createdAt ?? now, updatedAt: now, active: old?.active ?? true
+      createdAt: old?.createdAt ?? now, updatedAt: now, active: old?.active ?? true, hiddenTodayKeys: old?.hiddenTodayKeys
     };
     try {
       await saveMedication(medication);
