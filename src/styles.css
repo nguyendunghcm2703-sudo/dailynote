@@ -70,3 +70,104 @@
 .medication-time-input input{max-width:220px}
 .daily-dose-time{font-size:10px;color:#718477;font-weight:600}
 @media(max-width:650px){.medication-times-field{grid-column:1}.medication-time-input input{max-width:none}}
+
+
+/* Readability and accessibility: larger type, stronger contrast, generous touch targets */
+:root{color:#202b24;--ink:#202b24;--muted:#58665c;--line:#d9dfd7;--green:#244b36;--green-soft:#e8f0e8;--paper:#fff;--canvas:#f7f8f5}
+body{font-size:16px;color:#202b24;-webkit-font-smoothing:auto}
+button,input,textarea{font-size:inherit}
+button{min-height:42px}
+.topbar-note,.eyebrow,.nav-label,.version,.capture-kicker,.capture-hint,.note-meta,.count,.inline-link,.empty-card p,.quiet-empty,.search-box kbd,.timeline-content p,.page-footer,.medication-intro p,.medication-form label small,.medication-safety,.medication-card-head span,.inactive-medication span,.dose-status,.medication-daily-hint,.medication-times-heading,.medication-time-input label,.taken-at-editor label,.toast{color:#59675d}
+.nav-label,.version,.capture-kicker,.capture-hint,.eyebrow{font-size:12px;letter-spacing:.2px}
+.nav-item{font-size:15px;min-height:48px;color:#46564b}
+.nav-item.active{color:#244b36}
+.settings-button{font-size:14px;min-height:48px;color:#46564b}
+.brand small{font-size:12px;color:#59675d}
+.topbar-note{font-size:13px}
+.page-heading h1{font-size:32px;color:#202b24}
+.page-heading p{font-size:15px;line-height:1.65;color:#58665c}
+.capture-top h2{font-size:19px}
+.capture-card textarea{font-size:16px;line-height:1.7;color:#202b24}
+.capture-card textarea::placeholder,.search-box input::placeholder{color:#68756b;opacity:1}
+.text-action,.primary-button{font-size:14px;min-height:44px}
+.capture-hint{font-size:12px}
+.reminder-picker{font-size:14px}
+.reminder-picker input{font-size:15px;min-height:42px}
+.section-title h3{font-size:17px}
+.section-icon{width:34px;height:34px}
+.count{font-size:13px;color:#46564b}
+.note-row{min-height:76px;padding:15px;gap:14px}
+.note-text{font-size:16px;line-height:1.6;color:#26332b}
+.note-meta{font-size:12px;line-height:1.5;gap:14px;color:#58665c}
+.check-button{width:26px;height:26px;flex-basis:26px;border-width:2px}
+.check-button>span{width:7px;height:7px}
+.note-actions{opacity:1;gap:6px}
+.note-actions button{min-width:40px;min-height:40px}
+.empty-card{padding:20px}
+.empty-card strong{font-size:15px}
+.empty-card p,.quiet-empty{font-size:13px;line-height:1.6}
+.search-box{height:52px}
+.search-box input{font-size:16px}
+.medication-intro h2{font-size:22px}
+.medication-intro p{font-size:14px;line-height:1.65}
+.medication-form{gap:17px;padding:21px}
+.medication-form label{font-size:14px;gap:9px;color:#344238}
+.medication-form input{font-size:16px;min-height:48px;padding:12px;color:#202b24}
+.medication-form label small{font-size:12px}
+.medication-safety{font-size:13px;line-height:1.7;padding:15px}
+.medication-card{padding:19px}
+.medication-card-head strong,.inactive-medication strong{font-size:16px;color:#26332b}
+.medication-card-head span,.inactive-medication span{font-size:13px;line-height:1.6;color:#58665c}
+.dose-slot{padding:15px 0}
+.dose-slot-time strong{font-size:16px}
+.dose-status{font-size:12px}
+.dose-action{font-size:13px;min-height:42px;padding:8px 12px;color:#344238}
+.medication-daily-hint{font-size:13px;line-height:1.65}
+.medication-times-heading{font-size:14px}
+.medication-time-input label{font-size:13px}
+.daily-dose-time{font-size:14px}
+.taken-at-editor{padding:12px;gap:10px}
+.taken-at-editor label{font-size:13px}
+.taken-at-editor input{font-size:15px;min-height:42px}
+.taken-at-button{font-size:13px}
+.timeline-content strong{font-size:15px;color:#26332b}
+.timeline-content p{font-size:13px;line-height:1.6}
+.page-footer{font-size:12px}
+.mobile-nav-item{font-size:12px;min-height:48px;color:#59675d}
+.mobile-nav-item.active{color:#244b36}
+.icon-button{width:44px;height:44px}
+.toast{font-size:14px;padding:14px 18px}
+.medication-placeholder h2{font-size:22px}
+.medication-placeholder>p{font-size:15px;line-height:1.75;color:#58665c}
+.coming-soon{font-size:13px}
+.medication-placeholder small{font-size:12px;color:#59675d}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid #6c9475;outline-offset:2px}
+@media(max-width:650px){
+.content-wrap{padding:26px 17px 22px}
+.page-heading h1{font-size:29px}
+.page-heading p{font-size:14px;max-width:300px}
+.capture-card{padding:20px 17px 16px}
+.capture-top h2{font-size:18px}
+.capture-card textarea{font-size:16px;min-height:90px}
+.capture-actions{gap:12px}
+.section-title h3{font-size:16px}
+.note-row{padding:15px 12px;min-height:78px}
+.note-text{font-size:15px}
+.note-meta{font-size:12px;flex-wrap:wrap;gap:7px 12px}
+.mobile-nav{height:76px;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+.mobile-nav-item{font-size:12px;gap:5px}
+.medication-intro h2{font-size:20px}
+.medication-intro p{font-size:13px;max-width:260px}
+.medication-form{padding:17px}
+.medication-form label{font-size:14px}
+.medication-form input{font-size:16px;min-height:50px}
+.medication-card{padding:16px 14px}
+.medication-card-head strong,.inactive-medication strong{font-size:16px}
+.medication-card-head span,.inactive-medication span{font-size:13px}
+.dose-slot{gap:12px}
+.dose-slot-time strong{font-size:16px}
+.dose-action{font-size:13px;min-height:44px}
+.text-action,.primary-button{font-size:14px;min-height:44px}
+.page-footer{font-size:11px;line-height:1.6}
+.topbar-note{font-size:12px}
+}
