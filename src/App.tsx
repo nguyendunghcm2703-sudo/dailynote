@@ -39,6 +39,7 @@ export default function App() {
   const [content, setContent] = useState('');
   const [reminderAt, setReminderAt] = useState('');
   const [showReminder, setShowReminder] = useState(false);
+  const [addToTodayChecklist, setAddToTodayChecklist] = useState(false);
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
@@ -72,7 +73,8 @@ export default function App() {
   }, []);
 
   const today = localDateKey(new Date());
-  const todaysReminders = useMemo(() => notes.filter(n => n.reminderAt && localDateKey(new Date(n.reminderAt)) === today && new Date(n.reminderAt).getTime() >= Date.now() && !n.completedAt), [notes, today]);
+  const todaysReminders = useMemo(() => notes.filter(n => !n.completedAt && (n.todayChecklist || (n.reminderAt && localDateKey(new Date(n.reminderAt)) === today))), [notes, today]);
+  const medicationsForToday = useMemo(() => medications.filter(item => item.active && ((item.times?.length ?? 0) > 0 || (item.reminderAt && localDateKey(new Date(item.reminderAt)) === today))), [medications, today]);
   const overdue = useMemo(() => notes.filter(n => n.reminderAt && n.reminderAt < new Date().toISOString() && !n.completedAt), [notes]);
   const filtered = useMemo(() => notes.filter(n => n.content.toLocaleLowerCase('vi').includes(query.toLocaleLowerCase('vi'))), [notes, query]);
   const pinned = notes.filter(n => n.pinned && !n.completedAt);
@@ -101,6 +103,7 @@ export default function App() {
       id: old?.id ?? makeId(), content: value,
       createdAt: old?.createdAt ?? now, updatedAt: now,
       reminderAt: reminderAt ? new Date(reminderAt).toISOString() : undefined,
+      todayChecklist: addToTodayChecklist,
       pinned: old?.pinned ?? false, completedAt: old?.completedAt
     };
     try {
@@ -110,6 +113,7 @@ export default function App() {
       setContent('');
       setReminderAt('');
       setShowReminder(false);
+      setAddToTodayChecklist(false);
       setEditingId(null);
       notify(old ? 'Đã cập nhật ghi nhớ' : 'Đã lưu ghi nhớ');
     } catch {
@@ -122,12 +126,13 @@ export default function App() {
     setContent(note.content);
     setReminderAt(toLocalInput(note.reminderAt));
     setShowReminder(Boolean(note.reminderAt));
+    setAddToTodayChecklist(Boolean(note.todayChecklist));
     setTab('today');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const cancelEdit = () => {
-    setEditingId(null); setContent(''); setReminderAt(''); setShowReminder(false);
+    setEditingId(null); setContent(''); setReminderAt(''); setShowReminder(false); setAddToTodayChecklist(false);
   };
 
   const toggleComplete = async (note: Note) => {
@@ -316,12 +321,12 @@ export default function App() {
         </section>
 
         {tab === 'today' && <>
-          {(medications.some(item => item.active) || todaysReminders.length > 0) && <section className="section-block">
-            <div className="section-title"><div><span className="section-icon"><CheckCircle2 size={17}/></span><h3>Cần xác nhận hôm nay</h3></div><span className="count">{medications.filter(item => item.active).length + todaysReminders.length}</span></div>
-            {medications.some(item => item.active) && <><p className="medication-daily-hint">Thuốc theo lịch đã cài</p>
+          {(medicationsForToday.length > 0 || todaysReminders.length > 0) && <section className="section-block">
+            <div className="section-title"><div><span className="section-icon"><CheckCircle2 size={17}/></span><h3>Cần xác nhận hôm nay</h3></div><span className="count">{medicationsForToday.reduce((count, item) => count + (item.times?.length || (item.reminderAt ? 1 : 0)), 0) + todaysReminders.length}</span></div>
+            {medicationsForToday.length > 0 && <><p className="medication-daily-hint">Thuốc theo lịch đã cài</p>
             <p className="medication-daily-hint">Mỗi giờ đã cài là một lần riêng. Bạn có thể xác nhận, sửa hoặc bỏ xác nhận từng lần.</p>
-            <div className="note-list">{medications.filter(item => item.active).flatMap(medication => {
-              const slots = medication.times?.length ? medication.times : [''];
+            <div className="note-list">{medicationsForToday.flatMap(medication => {
+              const slots = medication.times?.length ? medication.times : [medication.reminderAt ? new Date(medication.reminderAt).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'}) : ''];
               return slots.map(slotTime => {
                 const event = doseEvents.find(item => item.medicationId === medication.id && item.dateKey === today && (item.slotTime || '') === slotTime)
                   ?? doseEvents.find(item => !item.dateKey && item.medicationId === medication.id && item.scheduledAt && localDateKey(new Date(item.scheduledAt)) === today && !slotTime);
@@ -353,6 +358,7 @@ export default function App() {
             <div className="capture-top"><div><span className="capture-kicker">{editingId ? 'CHỈNH SỬA GHI NHỚ' : 'GHI NHỚ NHANH'}</span><h2>{editingId ? 'Cập nhật điều bạn muốn nhớ.' : 'Bạn không muốn quên điều gì?'}</h2></div><button type="button" className="capture-icon" aria-label="Bắt đầu ghi nhớ nhanh" title="Ghi nhớ nhanh" onClick={() => captureInputRef.current?.focus()}><Plus size={19}/></button></div>
             <textarea ref={captureInputRef} value={content} onChange={e => setContent(e.target.value)} onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') void addNote(); }} placeholder="Viết điều cần nhớ ở đây..." rows={2} aria-label="Nội dung ghi nhớ" />
             {showReminder && <div className="reminder-picker"><CalendarClock size={17}/><label htmlFor="reminder-date">Nhắc tôi vào</label><input id="reminder-date" type="datetime-local" value={reminderAt} onChange={e => setReminderAt(e.target.value)} /><button aria-label="Đóng chọn thời gian" onClick={() => { setShowReminder(false); setReminderAt(''); }}><X size={16}/></button></div>}
+            <label className="today-checklist-option"><input type="checkbox" checked={addToTodayChecklist} onChange={e => setAddToTodayChecklist(e.target.checked)} /> Đưa vào danh sách cần xác nhận hôm nay</label>
             <div className="capture-actions"><div className="capture-left-actions"><button className={showReminder ? 'text-action selected' : 'text-action'} onClick={() => setShowReminder(!showReminder)}><CalendarClock size={17}/> {showReminder ? 'Bỏ thời gian nhắc' : 'Thêm thời gian nhắc'}</button>{editingId && <button className="text-action" onClick={cancelEdit}>Huỷ sửa</button>}</div><button className="primary-button" disabled={!content.trim() || busy} onClick={() => void addNote()}>{busy ? 'Đang lưu...' : editingId ? 'Lưu thay đổi' : 'Lưu ghi nhớ'} <ChevronRight size={16}/></button></div>
             <div className="capture-hint">Ghi trước, sắp xếp sau. Không cần chọn loại ghi nhớ.</div>
           </section>
