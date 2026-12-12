@@ -45,11 +45,11 @@ Implemented on this branch:
 - AES-GCM encryption at rest for PushSubscription.
 - A random capability token with only its hash stored in D1.
 - A generic push payload and Service Worker notification display/click handling.
-- A scheduled Worker trigger that checks due jobs and retries transient failures up to five times.
+- A scheduled Worker trigger that checks due jobs, uses short database leases to avoid overlapping cron sends, and retries transient failures up to five times.
 - Settings UI for explicit opt-in, test push, and opt-out. The enable control remains disabled until the Cloudflare D1 binding and Worker Secrets have been configured and tested.
 
 Not yet completed:
-- End-to-end verification of local reminder synchronization. The client now schedules one-time note reminders and medication reminders for a rolling 30-day window; only random job IDs and timestamps are sent. The window is extended when the app is opened and local data is refreshed.
+- End-to-end verification of local reminder synchronization. The client schedules one-time note reminders and daily medication reminders for a rolling 30-day window; only random job IDs and timestamps are sent. The window is extended when the app is opened and local data is refreshed. The browser uses the Web Locks API to coordinate scheduling across tabs where supported.
 - End-to-end build and iPhone testing.
 - Production Cloudflare D1 creation, migration application, secrets, and deployment.
 
@@ -64,7 +64,7 @@ database_name = "dailynote-push"
 database_id = "YOUR_REAL_DATABASE_ID"
 ```
 
-Apply migrations in order:
+Apply migrations in order, including `0004_push_job_leases.sql`:
 
 ```sh
 npx wrangler d1 migrations apply dailynote-push --remote
