@@ -81,11 +81,23 @@ function requestResult<T>(db: IDBDatabase, storeName: string, mode: IDBTransacti
   return new Promise((resolve, reject) => {
     const tx = db.transaction(storeName, mode);
     const request = requestFactory(tx.objectStore(storeName));
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error ?? new Error("Database transaction aborted."));
-    tx.oncomplete = () => db.close();
+    let result: T;
+    let requestError: DOMException | null = null;
+
+    request.onsuccess = () => { result = request.result; };
+    request.onerror = () => { requestError = request.error; };
+    tx.oncomplete = () => {
+      db.close();
+      resolve(result);
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error ?? requestError ?? new Error("Database transaction failed."));
+    };
+    tx.onabort = () => {
+      db.close();
+      reject(tx.error ?? requestError ?? new Error("Database transaction aborted."));
+    };
   });
 }
 
