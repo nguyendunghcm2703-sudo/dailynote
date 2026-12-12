@@ -61,6 +61,7 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
+  const [updateAvailable, setUpdateAvailable] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [medications, setMedications] = useState<Medication[]>([]);
   const [doseEvents, setDoseEvents] = useState<DoseEvent[]>([]);
@@ -114,6 +115,12 @@ export default function App() {
     setDoseEvents(storedDoseEvents);
     setTodayItems(storedTodayItems);
   };
+
+  useEffect(() => {
+    const handleUpdateAvailable = () => setUpdateAvailable(true);
+    window.addEventListener('dailynote:update-ready', handleUpdateAvailable);
+    return () => window.removeEventListener('dailynote:update-ready', handleUpdateAvailable);
+  }, []);
 
   useEffect(() => {
     const syncToday = () => {
@@ -468,6 +475,11 @@ export default function App() {
   const subtitle = '';
 
   return <div className="app-shell">
+    {updateAvailable && <div className="update-banner" role="status">
+      <span>DailyNote đã có phiên bản mới.</span>
+      <button onClick={() => navigator.serviceWorker?.getRegistration().then(registration => registration?.waiting?.postMessage({ type: 'SKIP_WAITING' }))}>Cập nhật ngay</button>
+      <button className="update-dismiss" aria-label="Để sau" onClick={() => setUpdateAvailable(false)}>Để sau</button>
+    </div>}
     <aside className="sidebar">
       <a className="brand" href="#" onClick={e => { e.preventDefault(); setTab('today'); }}>
         <span className="brand-mark"><FileText size={20} /></span>
