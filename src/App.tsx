@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarClock, Check, CheckCheck, ChevronRight, Clock3,
   FileText, History, Pin, Plus, Search, Settings, Sparkles, Trash2, X,
@@ -55,6 +55,7 @@ export default function App() {
   const [takenAtDraft, setTakenAtDraft] = useState('');
   const [medicationInstructions, setMedicationInstructions] = useState('');
   const [savingMedication, setSavingMedication] = useState(false);
+  const captureInputRef = useRef<HTMLTextAreaElement>(null);
 
   const refresh = async () => {
     const [storedNotes, storedActivities, storedMedications, storedDoseEvents] = await Promise.all([
@@ -316,8 +317,8 @@ export default function App() {
 
         {tab === 'today' && <>
           <section className="capture-card">
-            <div className="capture-top"><div><span className="capture-kicker">{editingId ? 'CHỈNH SỬA GHI NHỚ' : 'GHI NHỚ NHANH'}</span><h2>{editingId ? 'Cập nhật điều bạn muốn nhớ.' : 'Bạn không muốn quên điều gì?'}</h2></div><span className="capture-icon"><Plus size={19}/></span></div>
-            <textarea value={content} onChange={e => setContent(e.target.value)} onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') void addNote(); }} placeholder="Viết điều cần nhớ ở đây..." rows={2} aria-label="Nội dung ghi nhớ" />
+            <div className="capture-top"><div><span className="capture-kicker">{editingId ? 'CHỈNH SỬA GHI NHỚ' : 'GHI NHỚ NHANH'}</span><h2>{editingId ? 'Cập nhật điều bạn muốn nhớ.' : 'Bạn không muốn quên điều gì?'}</h2></div><button type="button" className="capture-icon" aria-label="Bắt đầu ghi nhớ nhanh" title="Ghi nhớ nhanh" onClick={() => captureInputRef.current?.focus()}><Plus size={19}/></button></div>
+            <textarea ref={captureInputRef} value={content} onChange={e => setContent(e.target.value)} onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') void addNote(); }} placeholder="Viết điều cần nhớ ở đây..." rows={2} aria-label="Nội dung ghi nhớ" />
             {showReminder && <div className="reminder-picker"><CalendarClock size={17}/><label htmlFor="reminder-date">Nhắc tôi vào</label><input id="reminder-date" type="datetime-local" value={reminderAt} onChange={e => setReminderAt(e.target.value)} /><button aria-label="Đóng chọn thời gian" onClick={() => { setShowReminder(false); setReminderAt(''); }}><X size={16}/></button></div>}
             <div className="capture-actions"><div className="capture-left-actions"><button className={showReminder ? 'text-action selected' : 'text-action'} onClick={() => setShowReminder(!showReminder)}><CalendarClock size={17}/> {showReminder ? 'Bỏ thời gian nhắc' : 'Thêm thời gian nhắc'}</button>{editingId && <button className="text-action" onClick={cancelEdit}>Huỷ sửa</button>}</div><button className="primary-button" disabled={!content.trim() || busy} onClick={() => void addNote()}>{busy ? 'Đang lưu...' : editingId ? 'Lưu thay đổi' : 'Lưu ghi nhớ'} <ChevronRight size={16}/></button></div>
             <div className="capture-hint">Ghi trước, sắp xếp sau. Không cần chọn loại ghi nhớ.</div>
