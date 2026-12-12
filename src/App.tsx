@@ -323,8 +323,9 @@ export default function App() {
             <div className="capture-hint">Ghi trước, sắp xếp sau. Không cần chọn loại ghi nhớ.</div>
           </section>
 
-          {medications.filter(item => item.active).length > 0 && <section className="section-block">
-            <div className="section-title"><div><span className="section-icon"><Pill size={17}/></span><h3>Thuốc hôm nay</h3></div><span className="count">{medications.filter(item => item.active).length}</span></div>
+          {(medications.some(item => item.active) || todaysReminders.length > 0) && <section className="section-block">
+            <div className="section-title"><div><span className="section-icon"><CheckCircle2 size={17}/></span><h3>Cần xác nhận hôm nay</h3></div><span className="count">{medications.filter(item => item.active).length + todaysReminders.length}</span></div>
+            {medications.some(item => item.active) && <><p className="medication-daily-hint">Thuốc theo lịch đã cài</p>
             <p className="medication-daily-hint">Mỗi giờ đã cài là một lần riêng. Bạn có thể xác nhận, sửa hoặc bỏ xác nhận từng lần.</p>
             <div className="note-list">{medications.filter(item => item.active).flatMap(medication => {
               const slots = medication.times?.length ? medication.times : [''];
@@ -350,14 +351,11 @@ export default function App() {
                   {event && editingTakenAtId !== event.id && <button className="text-action taken-at-button" onClick={() => { setTakenAtDraft(toLocalInput(event.takenAt)); setEditingTakenAtId(event.id); }}>{event.takenAt ? 'Sửa giờ uống' : 'Thêm giờ uống'}</button>}
                 </article>;
               });
-            })}</div>
+            })}</div></>}
+            {todaysReminders.length > 0 && <><p className="medication-daily-hint">Việc cần làm</p><div className="note-list">{todaysReminders.map(note => <NoteRow key={note.id} note={note} onEdit={startEdit} onComplete={toggleComplete} onPin={togglePin} onDelete={remove}/>)}</div></>}
           </section>}
 
           {overdue.length > 0 && <section className="section-block"><div className="section-title"><div><span className="section-icon warning"><Clock3 size={17}/></span><h3>Đang quá hạn</h3></div><span className="count">{overdue.length}</span></div><div className="note-list">{overdue.map(note => <NoteRow key={note.id} note={note} onEdit={startEdit} onComplete={toggleComplete} onPin={togglePin} onDelete={remove}/>)}</div></section>}
-
-          <section className="section-block"><div className="section-title"><div><span className="section-icon"><CalendarDays size={17}/></span><h3>Hôm nay</h3></div><span className="count">{todaysReminders.length}</span></div>
-            {todaysReminders.length ? <div className="note-list">{todaysReminders.map(note => <NoteRow key={note.id} note={note} onEdit={startEdit} onComplete={toggleComplete} onPin={togglePin} onDelete={remove}/>)}</div> : <div className="empty-card"><span className="empty-illustration"><Sun size={23}/></span><div><strong>Hôm nay đang khá thoáng</strong><p>Những việc có thời gian nhắc sẽ xuất hiện ở đây.</p></div></div>}
-          </section>
 
           {pinned.length > 0 && <section className="section-block"><div className="section-title"><div><span className="section-icon"><Pin size={17}/></span><h3>Đã ghim</h3></div><span className="count">{pinned.length}</span></div><div className="note-list">{pinned.map(note => <NoteRow key={note.id} note={note} onEdit={startEdit} onComplete={toggleComplete} onPin={togglePin} onDelete={remove}/>)}</div></section>}
 
