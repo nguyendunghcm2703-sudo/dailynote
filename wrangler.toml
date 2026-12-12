@@ -14,7 +14,7 @@ crons = ["* * * * *"]
 # [[d1_databases]]
 # binding = "DB"
 # database_name = "dailynote-push"
-# database_id = "REPLACE_WITH_REAL_D1_DATABASE_ID"
+# database_id = "4e31669d-e274-4e18-9850-e31f429f4dfe"
 #
 # Configure these as Worker Secrets, never in this file:
 # PUSH_PUBLIC_KEY
