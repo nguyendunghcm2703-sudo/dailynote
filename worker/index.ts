@@ -244,7 +244,7 @@ async function deliverDueJobs(env: Env): Promise<void> {
     .bind(now - 30 * 24 * 60 * 60 * 1000).run();
   const due = await env.DB.prepare(
     "SELECT j.job_id, j.subscription_id, j.attempts, s.encrypted_subscription FROM push_reminder_jobs j JOIN push_subscriptions s ON s.subscription_id = j.subscription_id WHERE j.status = 'pending' AND j.due_at <= ? AND (j.lease_until IS NULL OR j.lease_until <= ?) ORDER BY j.due_at LIMIT 50",
-  ).bind(now).all<{
+  ).bind(now, now).all<{
     job_id: string;
     subscription_id: string;
     attempts: number;
