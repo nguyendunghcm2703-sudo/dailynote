@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  CalendarClock, Check, CheckCheck, ChevronRight, CircleHelp, Clock3,
+  CalendarClock, Check, CheckCheck, ChevronRight, Clock3,
   FileText, History, Pin, Plus, Search, Settings, Sparkles, Trash2, X,
   Pill, Sun, CalendarDays, Bell, CheckCircle2, Pencil
 } from 'lucide-react';
