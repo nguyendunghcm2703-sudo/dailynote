@@ -230,14 +230,21 @@ export default function App() {
         body: JSON.stringify({ subscriptionId })
       });
       if (!response.ok) throw new Error('Server deletion failed');
-      const registration = await navigator.serviceWorker.ready;
-      const current = await registration.pushManager.getSubscription();
-      if (current) await current.unsubscribe();
       clearLocalPushJobs();
       localStorage.removeItem(PUSH_ID_KEY);
       localStorage.removeItem(PUSH_TOKEN_KEY);
       setPushStatus('off');
-      notify('Đã tắt và xóa đăng ký thông báo trên máy chủ.');
+      let browserRemoved = true;
+      try {
+        const registration = await navigator.serviceWorker.ready;
+        const current = await registration.pushManager.getSubscription();
+        if (current) browserRemoved = await current.unsubscribe();
+      } catch {
+        browserRemoved = false;
+      }
+      notify(browserRemoved
+        ? 'Đã tắt và xóa đăng ký thông báo trên máy chủ.'
+        : 'Đã xóa dữ liệu trên máy chủ, nhưng trình duyệt chưa xác nhận xóa đăng ký cục bộ.');
     } catch {
       resumePushSync();
       notify('Chưa xác nhận được việc xóa trên máy chủ. Thông tin đăng ký vẫn được giữ để bạn thử lại.');
@@ -269,6 +276,13 @@ export default function App() {
       if (!response.ok) throw new Error('Test push failed');
       const result = await response.json() as { delivered: boolean; removed?: boolean };
       if (result.removed) {
+        try {
+          const registration = await navigator.serviceWorker.ready;
+          const current = await registration.pushManager.getSubscription();
+          if (current) await current.unsubscribe();
+        } catch {
+          // The server registration is already deleted; a stale browser subscription can be removed in browser settings.
+        }
         clearLocalPushJobs();
         localStorage.removeItem(PUSH_ID_KEY);
         localStorage.removeItem(PUSH_TOKEN_KEY);
