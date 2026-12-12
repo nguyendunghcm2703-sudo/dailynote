@@ -91,7 +91,18 @@ export default function App() {
   };
 
   useEffect(() => {
+    const syncToday = () => {
+      if (document.visibilityState === 'visible') {
+        void refresh().catch(() => notify('Không thể đọc dữ liệu trên thiết bị này.'));
+      }
+    };
     void refresh().catch(() => notify('Không thể đọc dữ liệu trên thiết bị này.'));
+    window.addEventListener('focus', syncToday);
+    document.addEventListener('visibilitychange', syncToday);
+    return () => {
+      window.removeEventListener('focus', syncToday);
+      document.removeEventListener('visibilitychange', syncToday);
+    };
   }, []);
 
   useEffect(() => {
