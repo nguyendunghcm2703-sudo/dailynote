@@ -19,8 +19,9 @@ export type Activity = {
 export type Medication = {
   id: string;
   name: string;
-  dosage: string;
-  times: string[];
+  dosage?: string;
+  times?: string[];
+  reminderAt?: string;
   instructions?: string;
   createdAt: string;
   updatedAt: string;
@@ -32,14 +33,16 @@ export type DoseEvent = {
   medicationId: string;
   medicationName: string;
   dosage: string;
-  scheduledAt: string;
+  scheduledAt?: string;
+  dateKey?: string;
+  takenAt?: string;
   status: "taken" | "skipped" | "unsure";
   confirmedAt: string;
   note?: string;
 };
 
 const DB_NAME = "dailynote";
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const NOTES = "notes";
 const ACTIVITIES = "activities";
 const MEDICATIONS = "medications";
@@ -69,6 +72,10 @@ function openDb(): Promise<IDBDatabase> {
         const store = db.createObjectStore(DOSE_EVENTS, { keyPath: "id" });
         store.createIndex("scheduledAt", "scheduledAt");
         store.createIndex("medicationId", "medicationId");
+        store.createIndex("dateKey", "dateKey");
+      } else {
+        const store = request.transaction!.objectStore(DOSE_EVENTS);
+        if (!store.indexNames.contains("dateKey")) store.createIndex("dateKey", "dateKey");
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -148,4 +155,9 @@ export async function getDoseEvents(): Promise<DoseEvent[]> {
 export async function saveDoseEvent(event: DoseEvent): Promise<void> {
   const db = await openDb();
   await requestResult(db, DOSE_EVENTS, "readwrite", (store) => store.put(event));
+}
+
+export async function deleteDoseEvent(id: string): Promise<void> {
+  const db = await openDb();
+  await requestResult(db, DOSE_EVENTS, "readwrite", (store) => store.delete(id));
 }
