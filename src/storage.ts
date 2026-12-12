@@ -4,6 +4,7 @@ export type Note = {
   createdAt: string;
   updatedAt: string;
   reminderAt?: string;
+  todayChecklist?: boolean;
   completedAt?: string;
   pinned: boolean;
 };
