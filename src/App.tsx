@@ -48,7 +48,6 @@ export default function App() {
   const [showMedicationForm, setShowMedicationForm] = useState(false);
   const [medicationName, setMedicationName] = useState('');
   const [medicationDosage, setMedicationDosage] = useState('');
-  const [medicationTimes, setMedicationTimes] = useState('');
   const [medicationReminderAt, setMedicationReminderAt] = useState('');
   const [editingTakenAtId, setEditingTakenAtId] = useState<string | null>(null);
   const [takenAtDraft, setTakenAtDraft] = useState('');
@@ -155,16 +154,14 @@ export default function App() {
   const addMedication = async () => {
     const name = medicationName.trim();
     const dosage = medicationDosage.trim();
-    const times = [...new Set(medicationTimes.split(',').map(value => value.trim()))].filter(Boolean);
-    const validTime = (value: string) => /^([01]\\d|2[0-3]):[0-5]\\d$/.test(value);
-    if (!name || (times.length > 0 && !times.every(validTime)) || savingMedication) {
-      notify('Vui lòng kiểm tra tên thuốc và giờ nhắc.');
+    if (!name || savingMedication) {
+      notify('Vui lòng nhập tên thuốc.');
       return;
     }
     setSavingMedication(true);
     const now = new Date().toISOString();
     const medication: Medication = {
-      id: makeId(), name, dosage: dosage || undefined, times: times.sort(),
+      id: makeId(), name, dosage: dosage || undefined,
       reminderAt: medicationReminderAt ? new Date(medicationReminderAt).toISOString() : undefined,
       instructions: medicationInstructions.trim() || undefined,
       createdAt: now, updatedAt: now, active: true
@@ -174,7 +171,6 @@ export default function App() {
       await refresh();
       setMedicationName('');
       setMedicationDosage('');
-      setMedicationTimes('');
       setMedicationReminderAt('');
       setMedicationInstructions('');
       setShowMedicationForm(false);
@@ -329,13 +325,12 @@ export default function App() {
 
         {tab === 'medication' && <section className="section-block medication-page">
           <div className="medication-intro">
-            <div><span className="capture-kicker">THEO DÕI THUỐC</span><h2>Lịch uống của bạn</h2><p>Chỉ ghi nhận khi bạn tự chọn trạng thái. DailyNote không tự đánh dấu đã uống.</p></div>
+            <div><span className="capture-kicker">THEO DÕI THUỐC</span><h2>Lịch uống của bạn</h2><p>Thêm tên thuốc là đủ. Lịch nhắc và thời gian uống thực tế đều không bắt buộc.</p></div>
             <button className="primary-button" onClick={() => setShowMedicationForm(value => !value)}><Plus size={16}/>{showMedicationForm ? 'Đóng' : 'Thêm thuốc'}</button>
           </div>
           {showMedicationForm && <div className="medication-form">
             <label>Tên thuốc<input value={medicationName} onChange={e => setMedicationName(e.target.value)} placeholder="Ví dụ: Vitamin..." /></label>
             <label>Liều dùng (không bắt buộc)<input value={medicationDosage} onChange={e => setMedicationDosage(e.target.value)} placeholder="Ví dụ: 1 viên" /></label>
-            <label>Giờ nhắc mỗi ngày (không bắt buộc)<input value={medicationTimes} onChange={e => setMedicationTimes(e.target.value)} placeholder="08:00, 20:00" /><small>Có thể để trống. Nếu nhập nhiều giờ, cách nhau bằng dấu phẩy.</small></label>
             <label>Ngày giờ nhắc một lần (không bắt buộc)<input type="datetime-local" value={medicationReminderAt} onChange={e => setMedicationReminderAt(e.target.value)} /></label>
             <label>Ghi chú (không bắt buộc)<input value={medicationInstructions} onChange={e => setMedicationInstructions(e.target.value)} placeholder="Ví dụ: theo đơn / sau bữa ăn" /></label>
             <div className="medication-form-actions"><button className="text-action" onClick={() => setShowMedicationForm(false)}>Huỷ</button><button className="primary-button" disabled={savingMedication || !medicationName.trim()} onClick={() => void addMedication()}>{savingMedication ? 'Đang lưu...' : 'Thêm thuốc'}</button></div>
@@ -343,7 +338,7 @@ export default function App() {
           <div className="medication-safety"><Bell size={15}/> Phiên bản này chưa gửi thông báo khi bạn đóng ứng dụng. Hãy dùng lời nhắc của thiết bị cho các giờ quan trọng.</div>
           {medications.filter(item => item.active).length ? <div className="medication-list">
             {medications.filter(item => item.active).map(medication => <article className="medication-card" key={medication.id}>
-              <div className="medication-card-head"><div><strong>{medication.name}</strong><span>{[medication.dosage, medication.instructions, medication.times?.length ? 'Giờ nhắc: ' + medication.times.join(', ') : '', medication.reminderAt ? 'Nhắc một lần: ' + dateLabel(medication.reminderAt) + ' · ' + timeLabel(medication.reminderAt) : ''].filter(Boolean).join(' · ') || 'Chưa đặt lịch nhắc'}</span></div><button className="text-action" onClick={() => void setMedicationActive(medication, false)}>Tạm ngưng</button></div>
+              <div className="medication-card-head"><div><strong>{medication.name}</strong><span>{[medication.dosage, medication.instructions, medication.times?.length ? 'medication.reminderAt ? 'Nhắc một lần: ' + dateLabel(medication.reminderAt) + ' · ' + timeLabel(medication.reminderAt) : ''].filter(Boolean).join(' · ') || 'Chưa đặt lịch nhắc'}</span></div><button className="text-action" onClick={() => void setMedicationActive(medication, false)}>Tạm ngưng</button></div>
             </article>)}
           </div> : <div className="empty-card medication-empty"><span className="empty-illustration"><Pill size={22}/></span><div><strong>Chưa có thuốc nào</strong><p>Thêm tên thuốc. Lịch nhắc và thời gian uống đều có thể để trống.</p></div></div>}
           {medications.some(item => !item.active) && <section className="section-block"><div className="section-title"><div><h3>Lịch đã tạm ngưng</h3></div></div><div className="note-list">{medications.filter(item => !item.active).map(item => <div className="inactive-medication" key={item.id}><div><strong>{item.name}</strong><span>{item.dosage}</span></div><button className="text-action" onClick={() => void setMedicationActive(item, true)}>Kích hoạt lại</button></div>)}</div></section>}
