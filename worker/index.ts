@@ -88,9 +88,33 @@ function sameOrigin(request: Request): boolean {
 
 async function readJson(request: Request): Promise<Record<string, unknown> | null> {
   try {
-    const raw = await request.text();
-    if (raw.length > 8192) return null;
-    const body = JSON.parse(raw) as Record<string, unknown>;
+    const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+    if (contentType !== "application/json") return null;
+    const contentLength = Number(request.headers.get("content-length"));
+    if (Number.isFinite(contentLength) && contentLength > 8192) return null;
+
+    const reader = request.body?.getReader();
+    if (!reader) return null;
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > 8192) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    const body = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
     return body && typeof body === "object" && !Array.isArray(body) ? body : null;
   } catch {
     return null;
@@ -145,7 +169,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
   const subscriptionId = body.subscriptionId;
   if (typeof subscriptionId !== "string" || subscriptionId.length > 64) return json({ error: "Invalid request" }, 400);
   if (url.pathname === "/api/push/unsubscribe") {
-    const token = request.headers.get("Authorization")?.replace(/^Bearer\\s+/i, "");
+    const token = request.headers.get("Authorization")?.replace(/^Bearer\s+/i, "");
     if (!token || token.length < 40 || token.length > 128) return json({ error: "Not found" }, 404);
     const tokenHash = await digest(token);
     await env.DB.prepare(
@@ -219,7 +243,7 @@ async function deliverDueJobs(env: Env): Promise<void> {
   await env.DB.prepare("DELETE FROM push_reminder_jobs WHERE status IN ('sent', 'cancelled') AND created_at < ?")
     .bind(now - 30 * 24 * 60 * 60 * 1000).run();
   const due = await env.DB.prepare(
-    "SELECT j.job_id, j.subscription_id, j.attempts, s.encrypted_subscription FROM push_reminder_jobs j JOIN push_subscriptions s ON s.subscription_id = j.subscription_id WHERE j.status = 'pending' AND j.due_at <= ? ORDER BY j.due_at LIMIT 50",
+    "SELECT j.job_id, j.subscription_id, j.attempts, s.encrypted_subscription FROM push_reminder_jobs j JOIN push_subscriptions s ON s.subscription_id = j.subscription_id WHERE j.status = 'pending' AND j.due_at <= ? AND (j.lease_until IS NULL OR j.lease_until <= ?) ORDER BY j.due_at LIMIT 50",
   ).bind(now).all<{
     job_id: string;
     subscription_id: string;
@@ -228,6 +252,12 @@ async function deliverDueJobs(env: Env): Promise<void> {
   }>();
 
   for (const job of due.results || []) {
+    const leaseUntil = now + 2 * 60_000;
+    const claim = await env.DB.prepare(
+      "UPDATE push_reminder_jobs SET lease_until = ? WHERE job_id = ? AND status = 'pending' AND (lease_until IS NULL OR lease_until <= ?)",
+    ).bind(leaseUntil, job.job_id, now).run();
+    if (!claim.meta.changes) continue;
+
     try {
       const subscription = await decryptSubscription(env, job.encrypted_subscription);
       const delivered = await sendPushNotification(
@@ -236,7 +266,7 @@ async function deliverDueJobs(env: Env): Promise<void> {
         { publicKey: env.PUSH_PUBLIC_KEY, privateKey: env.PUSH_PRIVATE_KEY, subject: env.PUSH_SUBJECT },
       );
       if (delivered) {
-        await env.DB.prepare("UPDATE push_reminder_jobs SET status = 'sent', sent_at = ? WHERE job_id = ? AND status = 'pending'").bind(now, job.job_id).run();
+        await env.DB.prepare("UPDATE push_reminder_jobs SET status = 'sent', sent_at = ?, lease_until = NULL WHERE job_id = ? AND status = 'pending'").bind(now, job.job_id).run();
       } else {
         await env.DB.prepare("DELETE FROM push_reminder_jobs WHERE subscription_id = ?").bind(job.subscription_id).run();
         await env.DB.prepare("DELETE FROM push_subscriptions WHERE subscription_id = ?").bind(job.subscription_id).run();
@@ -244,9 +274,9 @@ async function deliverDueJobs(env: Env): Promise<void> {
     } catch {
       const attempts = job.attempts + 1;
       if (attempts >= 5) {
-        await env.DB.prepare("UPDATE push_reminder_jobs SET status = 'cancelled', attempts = ? WHERE job_id = ?").bind(attempts, job.job_id).run();
+        await env.DB.prepare("UPDATE push_reminder_jobs SET status = 'cancelled', attempts = ?, lease_until = NULL WHERE job_id = ?").bind(attempts, job.job_id).run();
       } else {
-        await env.DB.prepare("UPDATE push_reminder_jobs SET attempts = ?, due_at = ? WHERE job_id = ? AND status = 'pending'").bind(attempts, now + 5 * 60_000, job.job_id).run();
+        await env.DB.prepare("UPDATE push_reminder_jobs SET attempts = ?, due_at = ?, lease_until = NULL WHERE job_id = ? AND status = 'pending'").bind(attempts, now + 5 * 60_000, job.job_id).run();
       }
     }
   }
