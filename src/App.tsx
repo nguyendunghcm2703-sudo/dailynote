@@ -215,7 +215,7 @@ export default function App() {
     const existing = doseEvents.find(event =>
       event.medicationId === medication.id && event.dateKey === dateKey &&
       (event.slotTime || '') === slotTime
-    ) ?? doseEvents.find(event => event.id === medication.id + ':' + dateKey && event.medicationId === medication.id && event.dateKey === dateKey && !slotTime);
+    ) ?? doseEvents.find(event => event.id === medication.id + ':' + dateKey && event.medicationId === medication.id && event.dateKey === dateKey && (!slotTime || slotTime === medication.times?.[0]));
     try {
       if (existing) {
         await deleteDoseEvent(existing.id);
