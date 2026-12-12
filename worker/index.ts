@@ -157,13 +157,19 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
     }
     if (sub.keys.p256dh.length > 256 || sub.keys.auth.length > 256) return json({ error: "Invalid subscription" }, 400);
 
-    const subscriptionId = crypto.randomUUID();
+    const proposedSubscriptionId = crypto.randomUUID();
     const tokenHash = await digest(token);
     const encrypted = await encryptSubscription(env, sub);
+    // The token hash is unique. Repeating a subscribe request after a lost response
+    // returns the original ID instead of creating an orphaned second registration.
     await env.DB.prepare(
-      "INSERT INTO push_subscriptions (subscription_id, encrypted_subscription, encryption_key_version, created_at, updated_at, token_hash) VALUES (?, ?, 1, ?, ?, ?)",
-    ).bind(subscriptionId, encrypted, Date.now(), Date.now(), tokenHash).run();
-    return json({ subscriptionId });
+      "INSERT OR IGNORE INTO push_subscriptions (subscription_id, encrypted_subscription, encryption_key_version, created_at, updated_at, token_hash) VALUES (?, ?, 1, ?, ?, ?)",
+    ).bind(proposedSubscriptionId, encrypted, Date.now(), Date.now(), tokenHash).run();
+    const saved = await env.DB.prepare(
+      "SELECT subscription_id FROM push_subscriptions WHERE token_hash = ?",
+    ).bind(tokenHash).first<{ subscription_id: string }>();
+    if (!saved) return json({ error: "Could not save subscription" }, 503);
+    return json({ subscriptionId: saved.subscription_id });
   }
 
   const subscriptionId = body.subscriptionId;
