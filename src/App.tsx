@@ -39,12 +39,11 @@ const getMedicationSlotsForToday = (medication: Medication, today: string) => {
   const reminderIsToday = Boolean(
     medication.reminderAt && localDateKey(new Date(medication.reminderAt)) === today
   );
-  const slots = medication.times?.length
-    ? medication.times
-    : reminderIsToday
-      ? [new Date(medication.reminderAt!).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })]
-      : [];
-  return slots.filter(slotTime =>
+  const oneTimeSlot = reminderIsToday
+    ? new Date(medication.reminderAt!).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+    : undefined;
+  const slots = [...(medication.times ?? []), ...(oneTimeSlot ? [oneTimeSlot] : [])];
+  return [...new Set(slots)].filter(slotTime =>
     !medication.hiddenTodayKeys?.includes(today + ':' + (slotTime || 'unscheduled'))
   );
 };
@@ -224,7 +223,7 @@ export default function App() {
     const old = editingTodayItemId ? todayItems.find(item => item.id === editingTodayItemId) : undefined;
     const template = old?.recurringFromId ? todayItems.find(item => item.id === old.recurringFromId) : old;
     const now = new Date().toISOString();
-    const item: TodayItem = { id: old?.id ?? makeId(), content: value, dateKey: old?.dateKey ?? today, createdAt: old?.createdAt ?? now, updatedAt: now, completedAt: old?.completedAt, recurringFromId: old?.recurringFromId };
+    const item: TodayItem = { id: old?.id ?? makeId(), content: value, dateKey: old?.dateKey ?? today, createdAt: old?.createdAt ?? now, updatedAt: now, completedAt: old?.completedAt, recurringFromId: old?.recurringFromId, skippedDateKeys: old?.skippedDateKeys };
     try {
       if (template && old?.recurringFromId) {
         await saveTodayItem({ ...template, content: value, repeatDaily: todayItemRepeatDaily, updatedAt: now });
@@ -342,6 +341,11 @@ export default function App() {
   const addMedication = async () => {
     const name = medicationName.trim();
     const dosage = medicationDosage.trim();
+    const enteredTimes = medicationTimes.map(value => value.trim()).filter(Boolean);
+    if (new Set(enteredTimes).size !== enteredTimes.length) {
+      notify('Hai giờ uống không được trùng nhau.');
+      return;
+    }
     if (!name || savingMedication) {
       notify('Vui lòng nhập tên thuốc.');
       return;
@@ -352,7 +356,7 @@ export default function App() {
     const medication: Medication = {
       id: old?.id ?? makeId(), name, dosage: dosage || undefined,
       reminderAt: medicationReminderAt ? new Date(medicationReminderAt).toISOString() : undefined,
-      times: medicationTimes.map(value => value.trim()).filter(Boolean).slice(0, 2),
+      times: enteredTimes.slice(0, 2),
       instructions: medicationInstructions.trim() || undefined,
       createdAt: old?.createdAt ?? now, updatedAt: now, active: old?.active ?? true, hiddenTodayKeys: old?.hiddenTodayKeys
     };
