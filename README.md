@@ -41,3 +41,9 @@ Build output is in `dist/`. Configure the hosting platform to run `npm run build
 
 ## Data
 Notes are stored in this browser's IndexedDB. Clearing site data removes local notes. Cloud sync and backup/export are planned, not yet available.
+
+### Medication schedule
+- A medication can have up to two user-entered daily times, or no set time.
+- Each daily time is confirmed independently; users can undo a confirmation and edit or clear the optional actual-taken time.
+- Medication details and its daily times can be edited or deleted. Removing a daily time does not erase prior confirmation history.
+- DailyNote records user-entered information only; it does not verify ingestion or decide medication timing.
