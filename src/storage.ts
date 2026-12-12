@@ -5,6 +5,7 @@ export type Note = {
   updatedAt: string;
   reminderAt?: string;
   todayChecklist?: boolean;
+  hiddenTodayKeys?: string[];
   completedAt?: string;
   pinned: boolean;
 };
@@ -27,6 +28,16 @@ export type Medication = {
   createdAt: string;
   updatedAt: string;
   active: boolean;
+  hiddenTodayKeys?: string[];
+};
+
+export type TodayItem = {
+  id: string;
+  content: string;
+  dateKey: string;
+  createdAt: string;
+  updatedAt: string;
+  completedAt?: string;
 };
 
 export type DoseEvent = {
@@ -44,11 +55,12 @@ export type DoseEvent = {
 };
 
 const DB_NAME = "dailynote";
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 const NOTES = "notes";
 const ACTIVITIES = "activities";
 const MEDICATIONS = "medications";
 const DOSE_EVENTS = "doseEvents";
+const TODAY_ITEMS = "todayItems";
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -69,6 +81,10 @@ function openDb(): Promise<IDBDatabase> {
         const store = db.createObjectStore(MEDICATIONS, { keyPath: "id" });
         store.createIndex("active", "active");
         store.createIndex("name", "name");
+      }
+      if (!db.objectStoreNames.contains(TODAY_ITEMS)) {
+        const store = db.createObjectStore(TODAY_ITEMS, { keyPath: "id" });
+        store.createIndex("dateKey", "dateKey");
       }
       if (!db.objectStoreNames.contains(DOSE_EVENTS)) {
         const store = db.createObjectStore(DOSE_EVENTS, { keyPath: "id" });
@@ -167,4 +183,20 @@ export async function deleteDoseEvent(id: string): Promise<void> {
 export async function deleteMedication(id: string): Promise<void> {
   const db = await openDb();
   await requestResult(db, MEDICATIONS, "readwrite", (store) => store.delete(id));
+}
+
+export async function getTodayItems(): Promise<TodayItem[]> {
+  const db = await openDb();
+  const items = await requestResult(db, TODAY_ITEMS, "readonly", store => store.getAll()) as TodayItem[];
+  return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function saveTodayItem(item: TodayItem): Promise<void> {
+  const db = await openDb();
+  await requestResult(db, TODAY_ITEMS, "readwrite", store => store.put(item));
+}
+
+export async function deleteTodayItem(id: string): Promise<void> {
+  const db = await openDb();
+  await requestResult(db, TODAY_ITEMS, "readwrite", store => store.delete(id));
 }
