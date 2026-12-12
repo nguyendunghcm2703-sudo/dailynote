@@ -161,3 +161,8 @@ export async function deleteDoseEvent(id: string): Promise<void> {
   const db = await openDb();
   await requestResult(db, DOSE_EVENTS, "readwrite", (store) => store.delete(id));
 }
+
+export async function deleteMedication(id: string): Promise<void> {
+  const db = await openDb();
+  await requestResult(db, MEDICATIONS, "readwrite", (store) => store.delete(id));
+}
