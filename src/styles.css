@@ -6,3 +6,47 @@
 @media(prefers-reduced-motion:no-preference){button{transition:background .16s ease,color .16s ease,border-color .16s ease} .nav-item:hover{background:#f4f6f2}.note-row{animation:appear .22s ease both}@keyframes appear{from{opacity:.5;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}}
 
 .capture-left-actions{display:flex;align-items:center;gap:14px}.note-actions .edit-action:hover{color:#456d59;background:#edf3ee;border-radius:7px}.note-actions .pin-action.pinned{color:#456d59}
+
+
+/* Medication tracking */
+.medication-page{margin-top:8px}
+.medication-intro{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:5px 0 20px}
+.medication-intro h2{font-size:19px;letter-spacing:-.5px;margin:7px 0 5px}
+.medication-intro p{font-size:11px;color:#89938b;margin:0;line-height:1.65}
+.medication-form{display:grid;grid-template-columns:1fr 1fr;gap:14px;background:#fff;border:1px solid var(--line);border-radius:13px;padding:18px;margin-bottom:15px}
+.medication-form label{display:grid;gap:7px;font-size:10px;color:#68756b;font-weight:600}
+.medication-form input{width:100%;min-width:0;border:1px solid #e7ebe4;border-radius:8px;padding:10px;font-size:11px;color:var(--ink);outline:0}
+.medication-form input:focus{border-color:#9bb4a0}
+.medication-form label small{font-size:9px;color:#9aa39b;font-weight:400}
+.medication-form-actions{grid-column:1/-1;display:flex;justify-content:flex-end;align-items:center;gap:18px;border-top:1px solid #f0f1ed;padding-top:12px}
+.medication-safety{display:flex;align-items:flex-start;gap:9px;padding:12px 14px;border-radius:10px;background:#f3f5f1;color:#7e897f;font-size:10px;line-height:1.65;margin:15px 0 20px}
+.medication-safety svg{flex:0 0 auto;margin-top:1px}
+.medication-list{display:grid;gap:11px}
+.medication-card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:16px}
+.medication-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:1px solid #f0f1ed}
+.medication-card-head strong,.inactive-medication strong{display:block;font-size:12px;font-weight:600}
+.medication-card-head span,.inactive-medication span{display:block;font-size:10px;color:#929c93;margin-top:5px;line-height:1.5}
+.dose-slots{display:grid}
+.dose-slot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #f3f4f1}
+.dose-slot:last-child{border-bottom:0;padding-bottom:0}
+.dose-slot-time{display:flex;align-items:center;gap:8px;min-width:0;color:#718075}
+.dose-slot-time strong{font-size:12px;color:#35443a;font-variant-numeric:tabular-nums}
+.dose-status{font-size:9px;color:#a0a8a0}
+.dose-status.recorded{color:#55745d}
+.dose-actions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.dose-action{border:1px solid #e7ebe5;background:#fff;border-radius:7px;padding:6px 8px;color:#7c877e;font-size:9px}
+.dose-action.selected{border-color:#b8cbb9;background:#edf3ee;color:#365d43}
+.inactive-medication{display:flex;align-items:center;justify-content:space-between;background:#fff;border:1px solid var(--line);border-radius:10px;padding:13px}
+.medication-empty{margin-top:10px}
+@media(max-width:650px){
+  .medication-intro{align-items:flex-start}
+  .medication-intro h2{font-size:17px}
+  .medication-intro p{max-width:245px;font-size:10px}
+  .medication-intro>.primary-button{white-space:nowrap;padding:9px 10px;font-size:10px}
+  .medication-form{grid-template-columns:1fr;padding:15px;gap:12px}
+  .medication-form-actions{grid-column:1}
+  .medication-card{padding:14px 12px}
+  .dose-slot{align-items:flex-start;flex-direction:column;gap:9px}
+  .dose-actions{width:100%;justify-content:flex-start}
+  .dose-action{padding:7px 10px}
+}
