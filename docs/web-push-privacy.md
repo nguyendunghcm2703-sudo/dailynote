@@ -27,7 +27,7 @@ Cloudflare and the push service necessarily process network connection and routi
 - If the browser has to create a replacement PushSubscription, retrying registration refreshes the encrypted endpoint for the same capability instead of leaving the old endpoint in D1.
 - Mutating API routes require same-origin POST requests and the per-subscription capability token.
 - Push endpoints are restricted to HTTPS endpoints from known browser push services.
-- The test endpoint is rate-limited to one request per subscription per minute.
+- The test endpoint atomically claims a one-minute window per subscription, including when requests arrive concurrently.
 - Request bodies are size-limited; subscription values and credentials must never be written to logs.
 
 ## Opt-out and deletion
