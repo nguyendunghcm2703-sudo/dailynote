@@ -36,7 +36,7 @@ export default function App() {
 
   const refresh = async () => setNotes(await getNotes());
   const today = new Date().toLocaleDateString('en-CA');
-  const todaysReminders = useMemo(() => notes.filter(n => n.reminderAt && n.reminderAt.slice(0, 10) === today && !n.completedAt), [notes, today]);
+  const todaysReminders = useMemo(() => notes.filter(n => n.reminderAt && n.reminderAt.slice(0, 10) === today && n.reminderAt >= new Date().toISOString() && !n.completedAt), [notes, today]);
   const overdue = useMemo(() => notes.filter(n => n.reminderAt && n.reminderAt < new Date().toISOString() && !n.completedAt), [notes]);
   const filtered = useMemo(() => notes.filter(n => n.content.toLocaleLowerCase('vi').includes(query.toLocaleLowerCase('vi'))), [notes, query]);
   const pinned = notes.filter(n => n.pinned && !n.completedAt);
