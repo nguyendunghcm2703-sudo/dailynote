@@ -35,7 +35,7 @@ const toLocalInput = (value?: string) => {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
 
-const PUSH_ID_KEY = 'dailynote.push.subscriptionId';
+const PUSH_SETUP_READY = false; // Enable only after D1, Worker Secrets, and end-to-end tests are complete.\nconst PUSH_ID_KEY = 'dailynote.push.subscriptionId';
 const PUSH_TOKEN_KEY = 'dailynote.push.accessToken';
 
 function toBase64UrlBytes(value: string): Uint8Array {
@@ -690,9 +690,9 @@ export default function App() {
         {tab === 'settings' && <section className="section-block settings-page">
           <section className="settings-card">
             <div className="settings-card-heading"><Bell size={22}/><div><h2>Thông báo nhắc nhở</h2><p>Nhận thông báo từ DailyNote khi đến lịch nhắc.</p></div></div>
-            <div className="settings-status"><span>Trạng thái</span><strong>{pushStatus === 'on' ? 'Đang bật' : pushStatus === 'denied' ? 'Đã bị chặn trong trình duyệt' : pushStatus === 'unsupported' ? 'Thiết bị chưa hỗ trợ' : 'Chưa bật'}</strong></div>
-            <p className="settings-description">Chỉ khi bạn chủ động bật, DailyNote mới gửi Push Subscription lên Cloudflare. Dữ liệu này được mã hóa khi lưu. Ghi chú, tên thuốc và nội dung lịch nhắc không được gửi.</p>
-            {pushStatus === 'on' ? <div className="settings-actions"><button className="primary-button" type="button" onClick={() => void sendPushTest()} disabled={pushBusy}>{pushBusy ? 'Đang xử lý…' : 'Gửi thông báo thử'}</button><button className="secondary-button" type="button" onClick={() => void disablePush()} disabled={pushBusy}>Tắt và xóa đăng ký</button></div> : <button className="primary-button" type="button" onClick={() => void enablePush()} disabled={pushBusy || pushStatus === 'unsupported' || pushStatus === 'denied'}>{pushBusy ? 'Đang xử lý…' : 'Bật thông báo'}</button>}
+            <div className="settings-status"><span>Trạng thái</span><strong>{!PUSH_SETUP_READY ? 'Máy chủ chưa sẵn sàng' : pushStatus === 'on' ? 'Đang bật' : pushStatus === 'denied' ? 'Đã bị chặn trong trình duyệt' : pushStatus === 'unsupported' ? 'Thiết bị chưa hỗ trợ' : 'Chưa bật'}</strong></div>
+            <p className="settings-description">Chức năng đang chờ cấu hình và kiểm tra máy chủ. Khi sẵn sàng, chỉ khi bạn chủ động bật, DailyNote mới gửi Push Subscription lên Cloudflare. Ghi chú, tên thuốc và nội dung lịch nhắc không được gửi.</p>
+            {pushStatus === 'on' ? <div className="settings-actions"><button className="primary-button" type="button" onClick={() => void sendPushTest()} disabled={pushBusy}>{pushBusy ? 'Đang xử lý…' : 'Gửi thông báo thử'}</button><button className="secondary-button" type="button" onClick={() => void disablePush()} disabled={pushBusy}>Tắt và xóa đăng ký</button></div> : <button className="primary-button" type="button" onClick={() => void enablePush()} disabled={!PUSH_SETUP_READY || pushBusy || pushStatus === 'unsupported' || pushStatus === 'denied'}>{pushBusy ? 'Đang xử lý…' : PUSH_SETUP_READY ? 'Bật thông báo' : 'Chưa khả dụng'}</button>}
           </section>
           <section className="settings-card privacy-card">
             <div className="settings-card-heading"><Settings size={22}/><div><h2>Quyền riêng tư</h2><p>Dữ liệu cá nhân tiếp tục được lưu trên thiết bị.</p></div></div>
