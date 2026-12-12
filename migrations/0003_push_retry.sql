@@ -1,0 +1,1 @@
+ALTER TABLE push_reminder_jobs ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0;
