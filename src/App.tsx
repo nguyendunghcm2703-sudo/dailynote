@@ -13,7 +13,7 @@ import {
   type Activity, type Note, type Medication, type DoseEvent, type TodayItem
 } from './storage';
 
-type Tab = 'today' | 'medication' | 'notes' | 'history';
+type Tab = 'today' | 'medication' | 'notes' | 'history' | 'settings';
 const tabs: { id: Tab; label: string; icon: typeof Sun }[] = [
   { id: 'today', label: 'Hôm nay', icon: Sun },
   { id: 'medication', label: 'Thuốc', icon: Pill },
@@ -411,7 +411,7 @@ export default function App() {
   const doseStatusLabel = (status: DoseEvent['status']) =>
     status === 'taken' ? 'Đã xác nhận uống' : status === 'skipped' ? 'Đã xác nhận bỏ qua' : 'Chưa chắc';
 
-  const heading = tab === 'today' ? 'Hôm nay' : tab === 'medication' ? 'Thuốc' : tab === 'notes' ? 'Ghi chú' : 'Lịch sử';
+  const heading = tab === 'today' ? 'Hôm nay' : tab === 'medication' ? 'Thuốc' : tab === 'notes' ? 'Ghi chú' : tab === 'history' ? 'Lịch sử' : 'Cài đặt';
   const subtitle = '';
 
   return <div className="app-shell">
@@ -427,7 +427,7 @@ export default function App() {
         </button>)}
       </nav>
       <div className="sidebar-bottom">
-        <button className="settings-button" onClick={() => notify('Cài đặt sẽ được bổ sung ở giai đoạn tiếp theo.')}><Settings size={17} /> Cài đặt</button>
+        <button className="settings-button" onClick={() => setTab('settings')}><Settings size={17} /> Cài đặt</button>
         <div className="version">DAILYNOTE · BẢN ĐẦU TIÊN</div>
       </div>
     </aside>
@@ -435,7 +435,7 @@ export default function App() {
     <main className="main-area">
       <header className="topbar">
         <div className="mobile-brand"><span className="brand-mark"><FileText size={18} /></span><strong>DailyNote</strong></div>
-        <button className="icon-button" aria-label="Cài đặt" onClick={() => notify('Cài đặt sẽ được bổ sung ở giai đoạn tiếp theo.')}><Settings size={19}/></button>
+        <button className="icon-button" aria-label="Cài đặt" onClick={() => setTab('settings')}><Settings size={19}/></button>
       </header>
 
       <div className="content-wrap">
@@ -547,6 +547,24 @@ export default function App() {
           {activities.length ? <div className="timeline">{activities.map(item => <div className="timeline-item" key={item.id}><span className={item.action === 'completed' ? 'timeline-dot done' : 'timeline-dot'}>{item.action === 'completed' ? <Check size={12}/> : <History size={11}/>}</span><div className="timeline-content"><strong>{activityLabel(item.action)}</strong><p>{item.content}</p><p>{dateLabel(item.at)} · {timeLabel(item.at)}</p></div></div>)}</div> : <div className="empty-card"><span className="empty-illustration"><History size={22}/></span><div><strong>Chưa có hoạt động</strong><p>Lịch sử sẽ lưu lại khi bạn tạo, sửa hoặc hoàn thành ghi nhớ.</p></div></div>}
         </section>
         </>}
+
+        {tab === 'settings' && <section className="section-block settings-page">
+          <section className="settings-card">
+            <div className="settings-card-heading"><Bell size={22}/><div><h2>Thông báo nhắc nhở</h2><p>Nhận thông báo từ DailyNote khi đến lịch nhắc.</p></div></div>
+            <div className="settings-status"><span>Trạng thái</span><strong>Chưa bật</strong></div>
+            <p className="settings-description">Chức năng Web Push đang được chuẩn bị. DailyNote chưa đăng ký thiết bị và chưa gửi thông tin Push lên máy chủ.</p>
+            <button className="primary-button" type="button" disabled aria-disabled="true">Chưa khả dụng</button>
+          </section>
+          <section className="settings-card privacy-card">
+            <div className="settings-card-heading"><Settings size={22}/><div><h2>Quyền riêng tư</h2><p>Dữ liệu cá nhân tiếp tục được lưu trên thiết bị.</p></div></div>
+            <ul>
+              <li>Ghi chú, tên thuốc và lịch sử không được gửi lên Cloudflare.</li>
+              <li>Push Subscription chỉ được gửi lên máy chủ khi bạn chủ động bật và đồng ý.</li>
+              <li>Bạn có thể tắt thông báo và yêu cầu xóa đăng ký bất cứ lúc nào.</li>
+              <li>Nếu không bật thông báo, DailyNote vẫn sử dụng bình thường.</li>
+            </ul>
+          </section>
+        </section>}
 
         <footer className="page-footer"><span>DailyNote</span><span>Ít phải nhớ hơn. Sống trọn vẹn hơn.</span></footer>
       </div>
