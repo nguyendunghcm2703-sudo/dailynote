@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarClock, Check, CheckCheck, ChevronRight, Clock3,
-  FileText, History, Pin, Plus, Search, Settings, Sparkles, Trash2, X,
+  FileText, History, Star, Folder, FolderPlus, Plus, Search, Settings, Sparkles, Trash2, X,
   Pill, Sun, Bell, CheckCircle2, Pencil
 } from 'lucide-react';
 import {
   deleteNote, getActivities, getNotes, saveActivity, saveNote,
+  getNoteGroups, saveNoteGroup, deleteNoteGroup,
+  type NoteGroup,
   getMedications, saveMedication, deleteMedication, getDoseEvents, saveDoseEvent, deleteDoseEvent,
   getTodayItems, saveTodayItem, deleteTodayItem,
   type Activity, type Note, type Medication, type DoseEvent, type TodayItem
@@ -36,6 +38,9 @@ const toLocalInput = (value?: string) => {
 export default function App() {
   const [tab, setTab] = useState<Tab>('today');
   const [notes, setNotes] = useState<Note[]>([]);
+  const [noteGroups, setNoteGroups] = useState<NoteGroup[]>([]);
+  const [selectedNoteGroup, setSelectedNoteGroup] = useState("Tất cả");
+  const [draftNoteGroup, setDraftNoteGroup] = useState("Chưa phân nhóm");
   const [activities, setActivities] = useState<Activity[]>([]);
   const [content, setContent] = useState('');
   const [reminderAt, setReminderAt] = useState('');
@@ -65,8 +70,8 @@ export default function App() {
   const captureInputRef = useRef<HTMLTextAreaElement>(null);
 
   const refresh = async () => {
-    const [storedNotes, storedActivities, storedMedications, storedDoseEvents] = await Promise.all([
-      getNotes(), getActivities(), getMedications(), getDoseEvents()
+    const [storedNotes, storedActivities, storedMedications, storedDoseEvents, storedNoteGroups] = await Promise.all([
+      getNotes(), getActivities(), getMedications(), getDoseEvents(), getNoteGroups()
     ]);
     let storedTodayItems = await getTodayItems();
     const todayKey = localDateKey(new Date());
@@ -84,6 +89,7 @@ export default function App() {
       }
     }
     setNotes(storedNotes);
+    setNoteGroups(storedNoteGroups);
     setActivities(storedActivities);
     setMedications(storedMedications);
     setDoseEvents(storedDoseEvents);
@@ -113,9 +119,13 @@ export default function App() {
   const todaysReminders = useMemo(() => notes.filter(n => !n.completedAt && !n.hiddenTodayKeys?.includes(today) && (n.todayChecklist || (n.reminderAt && localDateKey(new Date(n.reminderAt)) === today))), [notes, today]);
   const medicationsForToday = useMemo(() => medications.filter(item => item.active && ((item.times?.length ?? 0) > 0 || (item.reminderAt && localDateKey(new Date(item.reminderAt)) === today))), [medications, today]);
   const overdue = useMemo(() => notes.filter(n => n.reminderAt && localDateKey(new Date(n.reminderAt)) < today && !n.completedAt), [notes, today]);
-  const filtered = useMemo(() => notes.filter(n => n.content.toLocaleLowerCase('vi').includes(query.toLocaleLowerCase('vi'))), [notes, query]);
-  const pinned = notes.filter(n => n.pinned && !n.completedAt);
-  const active = notes.filter(n => !n.completedAt);
+  const filtered = useMemo(() => notes.filter(n =>
+    n.content.toLocaleLowerCase('vi').includes(query.toLocaleLowerCase('vi')) &&
+    (selectedNoteGroup === "Tất cả" || (selectedNoteGroup === "Chưa phân nhóm" ? !n.group : n.group === selectedNoteGroup))
+  ), [notes, query, selectedNoteGroup]);
+  const importantNotes = notes.filter(n => n.pinned);
+  const visibleNoteGroups = ["Chưa phân nhóm", "Cá nhân", "Gia đình", "Công việc", ...noteGroups.map(group => group.name)]
+    .filter((name, index, items) => items.indexOf(name) === index);
 
   const notify = (message: string) => {
     setToast(message);
@@ -142,7 +152,8 @@ export default function App() {
       reminderAt: reminderAt ? new Date(reminderAt).toISOString() : undefined,
       todayChecklist: old?.todayChecklist ?? false,
       hiddenTodayKeys: old?.hiddenTodayKeys,
-      pinned: old?.pinned ?? false, completedAt: old?.completedAt
+      pinned: old?.pinned ?? false, completedAt: old?.completedAt,
+      group: draftNoteGroup === "Chưa phân nhóm" ? undefined : draftNoteGroup
     };
     try {
       await saveNote(note);
@@ -152,7 +163,8 @@ export default function App() {
       setReminderAt('');
       setShowReminder(false);
       setEditingId(null);
-      notify(old ? 'Đã cập nhật ghi nhớ' : 'Đã lưu ghi nhớ');
+      setDraftNoteGroup("Chưa phân nhóm");
+      notify(old ? 'Đã cập nhật ghi chú' : 'Đã lưu ghi chú');
     } catch {
       notify('Chưa lưu được. Vui lòng thử lại.');
     } finally { setBusy(false); }
@@ -163,12 +175,13 @@ export default function App() {
     setContent(note.content);
     setReminderAt(toLocalInput(note.reminderAt));
     setShowReminder(Boolean(note.reminderAt));
-    setTab('today');
+    setDraftNoteGroup(note.group || "Chưa phân nhóm");
+    setTab('notes');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const cancelEdit = () => {
-    setEditingId(null); setContent(''); setReminderAt(''); setShowReminder(false);
+    setEditingId(null); setContent(''); setReminderAt(''); setShowReminder(false); setDraftNoteGroup("Chưa phân nhóm");
   };
 
   const saveTodayChecklistItem = async () => {
@@ -237,6 +250,37 @@ export default function App() {
     await saveNote(updated);
     await record(updated, updated.pinned ? 'pinned' : 'unpinned');
     await refresh();
+  };
+
+  const moveNoteGroup = async (note: Note, groupName: string) => {
+    const updated = { ...note, group: groupName === "Chưa phân nhóm" ? undefined : groupName, updatedAt: new Date().toISOString() };
+    await saveNote(updated);
+    await refresh();
+  };
+
+  const createNoteGroup = async () => {
+    const name = window.prompt("Tên nhóm mới");
+    const cleanName = name?.trim();
+    if (!cleanName) return;
+    if (visibleNoteGroups.some(item => item.toLocaleLowerCase("vi") === cleanName.toLocaleLowerCase("vi"))) {
+      notify("Tên nhóm này đã có.");
+      return;
+    }
+    await saveNoteGroup({ id: makeId(), name: cleanName });
+    await refresh();
+    setSelectedNoteGroup(cleanName);
+    notify("Đã tạo nhóm ghi chú.");
+  };
+
+  const removeNoteGroup = async (group: NoteGroup) => {
+    if (!window.confirm(`Xóa nhóm "${group.name}"? Ghi chú bên trong vẫn được giữ.`)) return;
+    for (const note of notes.filter(item => item.group === group.name)) {
+      await saveNote({ ...note, group: undefined, updatedAt: new Date().toISOString() });
+    }
+    await deleteNoteGroup(group.id);
+    if (selectedNoteGroup === group.name) setSelectedNoteGroup("Tất cả");
+    await refresh();
+    notify("Đã xóa nhóm. Ghi chú vẫn được giữ.");
   };
 
   const remove = async (note: Note) => {
@@ -441,28 +485,33 @@ export default function App() {
             {!medicationsForToday.some(item => (item.times?.length ? item.times : [item.reminderAt ? new Date(item.reminderAt).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'}) : '']).some(slot => !item.hiddenTodayKeys?.includes(today + ":" + (slot || "unscheduled")))) && todaysReminders.length === 0 && !todayItems.some(item => item.dateKey === today) && <div className="quiet-empty">Hôm nay chưa có gì cần xác nhận.</div>}
           </section>
 
+
+
+        </>}
+
+        {tab === 'notes' && <section className="section-block notes-page">
           <section className="capture-card">
             <div className="capture-top"><div><span className="capture-kicker">{editingId ? 'SỬA GHI NHỚ' : 'GHI NHỚ'}</span><h2>{editingId ? 'Sửa nội dung' : 'Bạn cần nhớ gì?'}</h2></div><button type="button" className="capture-icon" aria-label="Bắt đầu ghi nhớ nhanh" title="Ghi nhớ nhanh" onClick={() => captureInputRef.current?.focus()}><Plus size={19}/></button></div>
             <textarea ref={captureInputRef} value={content} onChange={e => setContent(e.target.value)} onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') void addNote(); }} placeholder="Nhập điều cần nhớ..." rows={2} aria-label="Nội dung ghi nhớ" />
             {showReminder && <div className="reminder-picker"><CalendarClock size={17}/><label htmlFor="reminder-date">Nhắc tôi vào</label><input id="reminder-date" type="datetime-local" value={reminderAt} onChange={e => setReminderAt(e.target.value)} /><button aria-label="Đóng chọn thời gian" onClick={() => { setShowReminder(false); setReminderAt(''); }}><X size={16}/></button></div>}
-            <div className="capture-actions"><div className="capture-left-actions"><button className={showReminder ? 'text-action selected' : 'text-action'} onClick={() => setShowReminder(!showReminder)}><CalendarClock size={17}/> {showReminder ? 'Bỏ thời gian nhắc' : 'Thêm thời gian nhắc'}</button>{editingId && <button className="text-action" onClick={cancelEdit}>Huỷ sửa</button>}</div><button className="primary-button" disabled={!content.trim() || busy} onClick={() => void addNote()}>{busy ? 'Đang lưu...' : editingId ? 'Lưu thay đổi' : 'Lưu ghi nhớ'} <ChevronRight size={16}/></button></div>
+            <div className="capture-actions"><div className="capture-left-actions"><button className={showReminder ? 'text-action selected' : 'text-action'} onClick={() => setShowReminder(!showReminder)}><CalendarClock size={17}/> {showReminder ? 'Bỏ thời gian nhắc' : 'Thêm thời gian nhắc'}</button>{editingId && <button className="text-action" onClick={cancelEdit}>Huỷ sửa</button>}</div><button className="primary-button" disabled={!content.trim() || busy} onClick={() => void addNote()}>{busy ? 'Đang lưu...' : editingId ? 'Lưu thay đổi' : 'Lưu ghi chú'} <ChevronRight size={16}/></button></div>
+            <div className="note-draft-group"><label htmlFor="note-group">Nhóm</label><select id="note-group" value={draftNoteGroup} onChange={e => setDraftNoteGroup(e.target.value)}>{visibleNoteGroups.map(group => <option key={group} value={group}>{group}</option>)}</select></div>
           </section>
-
-          {overdue.length > 0 && <section className="section-block"><div className="section-title"><div><span className="section-icon warning"><Clock3 size={17}/></span><h3>Đang quá hạn</h3></div><span className="count">{overdue.length}</span></div><div className="note-list">{overdue.map(note => <NoteRow key={note.id} note={note} onEdit={startEdit} onComplete={toggleComplete} onPin={togglePin} onDelete={remove}/>)}</div></section>}
-
-          {pinned.length > 0 && <section className="section-block"><div className="section-title"><div><span className="section-icon"><Pin size={17}/></span><h3>Đã ghim</h3></div><span className="count">{pinned.length}</span></div><div className="note-list">{pinned.map(note => <NoteRow key={note.id} note={note} onEdit={startEdit} onComplete={toggleComplete} onPin={togglePin} onDelete={remove}/>)}</div></section>}
-
-          <section className="section-block"><div className="section-title"><div><span className="section-icon"><FileText size={17}/></span><h3>Ghi nhớ gần đây</h3></div><button className="inline-link" onClick={() => setTab('notes')}>Xem tất cả <ChevronRight size={14}/></button></div>
-            {active.length ? <div className="note-list">{active.filter(n => !n.todayChecklist && (!n.reminderAt || localDateKey(new Date(n.reminderAt)) !== today)).slice(0,4).map(note => <NoteRow key={note.id} note={note} onEdit={startEdit} onComplete={toggleComplete} onPin={togglePin} onDelete={remove}/>)}</div> : <div className="quiet-empty">Chưa có ghi nhớ nào. Bắt đầu bằng ô ghi nhanh phía trên nhé.</div>}
-          </section>
-        </>}
-
-        {tab === 'notes' && <section className="section-block notes-page">
           <div className="search-box"><Search size={18}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Tìm trong ghi chú..." /><kbd>⌘ K</kbd></div>
-          <div className="section-title"><div><h3>Tất cả ghi nhớ</h3></div><span className="count">{filtered.length}</span></div>
-          {filtered.length ? <div className="note-list">{filtered.map(note => <NoteRow key={note.id} note={note} onEdit={startEdit} onComplete={toggleComplete} onPin={togglePin} onDelete={remove}/>)}</div> : <div className="empty-card"><span className="empty-illustration"><Search size={22}/></span><div><strong>Không tìm thấy ghi nhớ</strong><p>Thử một từ khoá khác hoặc tạo ghi nhớ mới ở màn hình Hôm nay.</p></div></div>}
+          {importantNotes.length > 0 && <section className="notes-important-block">
+            <div className="section-title"><div><span className="section-icon important-icon"><Star size={18}/></span><h3>Quan trọng</h3></div><span className="count">{importantNotes.length}</span></div>
+            <div className="note-list">{importantNotes.filter(note => note.content.toLocaleLowerCase("vi").includes(query.toLocaleLowerCase("vi"))).map(note => <NoteRow key={note.id} note={note} onEdit={startEdit} onComplete={toggleComplete} onPin={togglePin} onDelete={remove} onMoveGroup={moveNoteGroup} groups={visibleNoteGroups}/>)}</div>
+          </section>}
+          <div className="note-group-toolbar">
+            <div className="note-group-filters">
+              {["Tất cả", ...visibleNoteGroups].map(group => <button key={group} className={selectedNoteGroup === group ? "group-filter active" : "group-filter"} onClick={() => setSelectedNoteGroup(group)}>{group}</button>)}
+            </div>
+            <button className="text-action add-group-button" onClick={() => void createNoteGroup()}><FolderPlus size={17}/>Thêm nhóm</button>
+          </div>
+          <div className="section-title"><div><h3>{selectedNoteGroup === "Tất cả" ? "Tất cả ghi chú" : selectedNoteGroup}</h3></div><span className="count">{filtered.length}</span></div>
+          {filtered.length ? <div className="note-list">{filtered.map(note => <NoteRow key={note.id} note={note} onEdit={startEdit} onComplete={toggleComplete} onPin={togglePin} onDelete={remove} onMoveGroup={moveNoteGroup} groups={visibleNoteGroups}/>)}</div> : <div className="empty-card"><span className="empty-illustration"><Search size={22}/></span><div><strong>Không có ghi chú</strong><p>Thử chọn nhóm khác hoặc tạo ghi chú mới ở phía trên.</p></div></div>}
+          {noteGroups.length > 0 && <section className="custom-groups-list"><div className="section-title"><div><Folder size={17}/><h3>Nhóm của tôi</h3></div></div>{noteGroups.map(group => <div className="custom-group-row" key={group.id}><span><Folder size={16}/>{group.name}</span><button className="text-action" onClick={() => void removeNoteGroup(group)}>Xóa nhóm</button></div>)}</section>}
         </section>}
-
         {tab === 'medication' && <section className="section-block medication-page">
           <div className="medication-intro">
             <div><span className="capture-kicker">THEO DÕI THUỐC</span><h2>Lịch uống của bạn</h2><p>Thêm tối đa hai giờ uống mỗi ngày. Bạn có thể sửa hoặc xóa lịch bất cứ lúc nào.</p></div>
@@ -512,18 +561,19 @@ export default function App() {
 function activityLabel(action: Activity['action']) {
   const labels: Record<Activity['action'], string> = {
     created: 'Đã tạo ghi nhớ', edited: 'Đã chỉnh sửa ghi nhớ', completed: 'Đã hoàn thành',
-    reopened: 'Đã mở lại ghi nhớ', pinned: 'Đã ghim ghi nhớ', unpinned: 'Đã bỏ ghim', deleted: 'Đã xoá ghi nhớ'
+    reopened: 'Đã mở lại ghi nhớ', pinned: 'Đã đánh dấu quan trọng', unpinned: 'Đã bỏ đánh dấu quan trọng', deleted: 'Đã xoá ghi nhớ'
   };
   return labels[action];
 }
 
-function NoteRow({ note, onEdit, onComplete, onPin, onDelete, onRemoveToday }: {
+function NoteRow({ note, onEdit, onComplete, onPin, onDelete, onRemoveToday, onMoveGroup, groups }: {
   note: Note; onEdit: (note: Note) => void; onComplete: (note: Note) => void;
   onPin: (note: Note) => void; onDelete: (note: Note) => void; onRemoveToday?: (note: Note) => void;
+  onMoveGroup?: (note: Note, group: string) => void; groups?: string[];
 }) {
   return <article className={note.completedAt ? 'note-row completed' : 'note-row'}>
     <button className={note.completedAt ? 'check-button checked' : 'check-button'} aria-label={note.completedAt ? 'Bỏ hoàn thành' : 'Đánh dấu hoàn thành'} onClick={() => onComplete(note)}>{note.completedAt ? <Check size={15}/> : <span/>}</button>
-    <div className="note-body"><div className="note-text">{note.content}</div><div className="note-meta">{note.reminderAt && <span><Clock3 size={13}/>{dateLabel(note.reminderAt)} · {timeLabel(note.reminderAt)}</span>}{note.completedAt && <span><CheckCheck size={13}/>Đã hoàn thành</span>}{!note.reminderAt && !note.completedAt && <span>{dateLabel(note.createdAt)}</span>}</div></div>
-    <div className="note-actions">{onRemoveToday && <button aria-label="Ẩn khỏi danh sách hôm nay" title="Chỉ ẩn khỏi hôm nay" onClick={() => onRemoveToday(note)} className="delete-action"><X size={16}/></button>}<button aria-label="Chỉnh sửa ghi nhớ" onClick={() => onEdit(note)} className="edit-action"><Pencil size={14}/></button><button aria-label={note.pinned ? 'Bỏ ghim' : 'Ghim ghi nhớ'} onClick={() => onPin(note)} className={note.pinned ? 'pin-action pinned' : 'pin-action'}><Pin size={15}/></button><button aria-label="Xoá ghi nhớ" onClick={() => onDelete(note)} className="delete-action"><Trash2 size={15}/></button></div>
+    <div className="note-body"><div className="note-text">{note.content}</div><div className="note-meta">{note.group && <span><Folder size={13}/>{note.group}</span>}{note.reminderAt && <span><Clock3 size={13}/>{dateLabel(note.reminderAt)} · {timeLabel(note.reminderAt)}</span>}{note.completedAt && <span><CheckCheck size={13}/>Đã hoàn thành</span>}{!note.reminderAt && !note.completedAt && <span>{dateLabel(note.createdAt)}</span>}</div>{groups && onMoveGroup && <select className="note-row-group" aria-label="Chọn nhóm ghi chú" value={note.group || "Chưa phân nhóm"} onChange={e => onMoveGroup(note, e.target.value)}>{groups.map(group => <option key={group} value={group}>{group}</option>)}</select>}</div>
+    <div className="note-actions">{onRemoveToday && <button aria-label="Ẩn khỏi danh sách hôm nay" title="Chỉ ẩn khỏi hôm nay" onClick={() => onRemoveToday(note)} className="delete-action"><X size={16}/></button>}<button aria-label="Chỉnh sửa ghi chú" onClick={() => onEdit(note)} className="edit-action"><Pencil size={14}/></button><button aria-label={note.pinned ? 'Bỏ đánh dấu quan trọng' : 'Đánh dấu quan trọng'} title={note.pinned ? "Bỏ quan trọng" : "Đánh dấu quan trọng"} onClick={() => onPin(note)} className={note.pinned ? 'pin-action pinned' : 'pin-action'}><Star size={17} fill={note.pinned ? "currentColor" : "none"}/></button><button aria-label="Xoá ghi chú" onClick={() => onDelete(note)} className="delete-action"><Trash2 size={15}/></button></div>
   </article>;
 }
