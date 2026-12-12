@@ -306,3 +306,7 @@ body{color:#17251c;font-size:18px}
 .privacy-card ul{padding-left:22px;margin:17px 0 0;color:#45564a;font-size:15px;line-height:1.8}
 .privacy-card li+li{margin-top:7px}
 @media(max-width:650px){.settings-card{padding:18px 16px}.settings-card-heading h2{font-size:19px}.settings-card-heading p,.settings-description,.privacy-card ul,.settings-status{font-size:14px}}
+
+.settings-actions{display:grid;gap:10px}
+.settings-card .secondary-button{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-size:15px;font-weight:600;padding:11px 16px}
+.settings-card .secondary-button:disabled{opacity:.6;cursor:not-allowed}
