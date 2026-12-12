@@ -20,9 +20,11 @@ Phase 1 foundation:
 - Edit, pin, complete, delete, and search notes.
 - Persistent activity timeline for create, edit, pin, completion, reopen, and delete actions.
 - Local calendar-date grouping for reminders.
+- Medication list with daily time slots, locally stored confirmation events, and pause/reactivate controls.
+- Explicit dose statuses: confirmed taken, skipped, or unsure; no automatic ingestion assumptions.
 - PWA manifest and basic service-worker shell caching.
 
-Medication tracking, cloud sync, push notifications, and calendar export are not yet implemented. Do not rely on this initial build for medication safety or time-critical alerts.
+Medication confirmations are a personal record, not medical advice. DailyNote does not decide whether a dose should be taken, skipped, repeated, or made up. Follow the instructions from the prescribing clinician or pharmacist. This version does not send notifications while the app is closed; do not rely on it for time-critical alerts. Cloud sync, backup/export, push notifications, and calendar export are not yet implemented.
 
 ## Development
 ```bash
