@@ -148,6 +148,7 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
   if (!row) return json({ error: "Not found" }, 404);
 
   if (url.pathname === "/api/push/unsubscribe") {
+    await env.DB.prepare("DELETE FROM push_reminder_jobs WHERE subscription_id = ?").bind(subscriptionId).run();
     await env.DB.prepare("DELETE FROM push_subscriptions WHERE subscription_id = ?").bind(subscriptionId).run();
     return json({ deleted: true });
   }
@@ -199,6 +200,9 @@ async function handleApi(request: Request, env: Env): Promise<Response> {
 
 async function deliverDueJobs(env: Env): Promise<void> {
   const now = Date.now();
+  // Keep completed/cancelled scheduling metadata only briefly.
+  await env.DB.prepare("DELETE FROM push_reminder_jobs WHERE status IN ('sent', 'cancelled') AND created_at < ?")
+    .bind(now - 30 * 24 * 60 * 60 * 1000).run();
   const due = await env.DB.prepare(
     "SELECT j.job_id, j.subscription_id, j.attempts, s.encrypted_subscription FROM push_reminder_jobs j JOIN push_subscriptions s ON s.subscription_id = j.subscription_id WHERE j.status = 'pending' AND j.due_at <= ? ORDER BY j.due_at LIMIT 50",
   ).bind(now).all<{
