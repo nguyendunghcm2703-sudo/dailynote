@@ -8,47 +8,76 @@ export type Note = {
   pinned: boolean;
 };
 
-const DB_NAME = 'dailynote';
-const STORE = 'notes';
+export type Activity = {
+  id: string;
+  noteId: string;
+  action: "created" | "edited" | "completed" | "reopened" | "pinned" | "unpinned" | "deleted";
+  content: string;
+  at: string;
+};
+
+const DB_NAME = "dailynote";
+const DB_VERSION = 2;
+const NOTES = "notes";
+const ACTIVITIES = "activities";
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1);
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
-      if (!db.objectStoreNames.contains(STORE)) {
-        const store = db.createObjectStore(STORE, { keyPath: 'id' });
-        store.createIndex('createdAt', 'createdAt');
+      if (!db.objectStoreNames.contains(NOTES)) {
+        const store = db.createObjectStore(NOTES, { keyPath: "id" });
+        store.createIndex("createdAt", "createdAt");
+        store.createIndex("reminderAt", "reminderAt");
+      }
+      if (!db.objectStoreNames.contains(ACTIVITIES)) {
+        const store = db.createObjectStore(ACTIVITIES, { keyPath: "id" });
+        store.createIndex("at", "at");
+        store.createIndex("noteId", "noteId");
       }
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error("Database upgrade is blocked by another tab."));
+  });
+}
+
+function requestResult<T>(db: IDBDatabase, storeName: string, mode: IDBTransactionMode, requestFactory: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, mode);
+    const request = requestFactory(tx.objectStore(storeName));
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error("Database transaction aborted."));
+    tx.oncomplete = () => db.close();
   });
 }
 
 export async function getNotes(): Promise<Note[]> {
   const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const request = db.transaction(STORE, 'readonly').objectStore(STORE).getAll();
-    request.onsuccess = () => resolve((request.result as Note[]).sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
-    request.onerror = () => reject(request.error);
-  });
+  const items = await requestResult(db, NOTES, "readonly", (store) => store.getAll()) as Note[];
+  return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export async function saveNote(note: Note): Promise<void> {
   const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const request = db.transaction(STORE, 'readwrite').objectStore(STORE).put(note);
-    request.onsuccess = () => resolve();
-    request.onerror = () => reject(request.error);
-  });
+  await requestResult(db, NOTES, "readwrite", (store) => store.put(note));
 }
 
 export async function deleteNote(id: string): Promise<void> {
   const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const request = db.transaction(STORE, 'readwrite').objectStore(STORE).delete(id);
-    request.onsuccess = () => resolve();
-    request.onerror = () => reject(request.error);
-  });
+  await requestResult(db, NOTES, "readwrite", (store) => store.delete(id));
+}
+
+export async function getActivities(): Promise<Activity[]> {
+  const db = await openDb();
+  const items = await requestResult(db, ACTIVITIES, "readonly", (store) => store.getAll()) as Activity[];
+  return items.sort((a, b) => b.at.localeCompare(a.at));
+}
+
+export async function saveActivity(activity: Activity): Promise<void> {
+  const db = await openDb();
+  await requestResult(db, ACTIVITIES, "readwrite", (store) => store.put(activity));
 }
