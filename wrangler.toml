@@ -10,12 +10,11 @@ not_found_handling = "single-page-application"
 [triggers]
 crons = ["* * * * *"]
 
-# Before deployment, create the D1 database and add its real ID here:
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "dailynote-push"
-# database_id = "4e31669d-e274-4e18-9850-e31f429f4dfe"
-#
+[[d1_databases]]
+binding = "DB"
+database_name = "dailynote-push"
+database_id = "4e31669d-e274-4e18-9850-e31f429f4dfe"
+
 # Configure these as Worker Secrets, never in this file:
 # PUSH_PUBLIC_KEY
 # PUSH_PRIVATE_KEY
