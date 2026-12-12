@@ -17,7 +17,9 @@ Phase 1 foundation:
 - Responsive four-tab shell: Today, Medication, Notes, History.
 - Quick note capture with optional date/time reminder.
 - Local IndexedDB persistence.
-- Pin, complete, delete, and search notes.
+- Edit, pin, complete, delete, and search notes.
+- Persistent activity timeline for create, edit, pin, completion, reopen, and delete actions.
+- Local calendar-date grouping for reminders.
 - PWA manifest and basic service-worker shell caching.
 
 Medication tracking, cloud sync, push notifications, and calendar export are not yet implemented. Do not rely on this initial build for medication safety or time-critical alerts.
