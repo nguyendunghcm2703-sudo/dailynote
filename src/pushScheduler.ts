@@ -38,7 +38,7 @@ function desiredJobs(notes: Note[], medications: Medication[], now: Date): Desir
       }
     }
 
-    const times = [...new Set((medication.times ?? []).filter(value => /^([01]\\d|2[0-3]):[0-5]\\d$/.test(value)))];
+    const times = [...new Set((medication.times ?? []).filter(value => /^([01]\d|2[0-3]):[0-5]\\d$/.test(value)))];
     for (const time of times) {
       const [hours, minutes] = time.split(':').map(Number);
       const start = new Date(now);
@@ -138,7 +138,7 @@ export function syncPushSchedules(
   pendingSync = { notes, medications, subscriptionId, accessToken };
   if (activeSync) return activeSync;
 
-  activeSync = (async () => {
+  const runSync = async () => {
     while (pendingSync && !paused) {
       const current = pendingSync;
       pendingSync = null;
@@ -148,6 +148,14 @@ export function syncPushSchedules(
         // Keep unsynchronized jobs locally; the next app refresh retries with the same opaque IDs.
         break;
       }
+    }
+  };
+
+  activeSync = (async () => {
+    if (typeof navigator !== 'undefined' && navigator.locks) {
+      await navigator.locks.request('dailynote-push-scheduler', runSync);
+    } else {
+      await runSync();
     }
   })().finally(() => {
     activeSync = null;
