@@ -177,3 +177,7 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 .today-item-editor .primary-button{white-space:nowrap}
 .today-item-editor .text-action{padding:8px}
 .today-item-editor input:focus{border-color:#78977d;outline:2px solid #dce9dd}
+
+
+.repeat-daily-option{display:flex;align-items:center;gap:8px;color:#46564b;font-size:13px;white-space:nowrap}.repeat-daily-option input{width:18px;height:18px;min-height:18px;accent-color:#315640;flex:0 0 auto}
+@media(max-width:650px){.repeat-daily-option{width:100%;padding:3px 0}}
