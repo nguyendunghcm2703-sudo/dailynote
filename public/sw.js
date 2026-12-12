@@ -37,7 +37,7 @@ self.addEventListener('push', event => {
     icon: '/icon.svg',
     badge: '/icon.svg',
     tag: 'dailynote-reminder',
-    data: { url: typeof payload.url === 'string' && payload.url.startsWith('/') ? payload.url : '/' }
+    data: { url: typeof payload.url === 'string' && payload.url.startsWith('/') && !payload.url.startsWith('//') ? payload.url : '/' }
   }));
 });
 
