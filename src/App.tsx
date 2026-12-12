@@ -118,7 +118,6 @@ export default function App() {
   const today = localDateKey(new Date());
   const todaysReminders = useMemo(() => notes.filter(n => !n.completedAt && !n.hiddenTodayKeys?.includes(today) && (n.todayChecklist || (n.reminderAt && localDateKey(new Date(n.reminderAt)) === today))), [notes, today]);
   const medicationsForToday = useMemo(() => medications.filter(item => item.active && ((item.times?.length ?? 0) > 0 || (item.reminderAt && localDateKey(new Date(item.reminderAt)) === today))), [medications, today]);
-  const overdue = useMemo(() => notes.filter(n => n.reminderAt && localDateKey(new Date(n.reminderAt)) < today && !n.completedAt), [notes, today]);
   const filtered = useMemo(() => notes.filter(n =>
     n.content.toLocaleLowerCase('vi').includes(query.toLocaleLowerCase('vi')) &&
     (selectedNoteGroup === "Tất cả" || (selectedNoteGroup === "Chưa phân nhóm" ? !n.group : n.group === selectedNoteGroup))
