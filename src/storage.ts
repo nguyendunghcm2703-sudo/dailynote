@@ -1,3 +1,5 @@
+export type NoteGroup = { id: string; name: string };
+
 export type Note = {
   id: string;
   content: string;
@@ -8,6 +10,7 @@ export type Note = {
   hiddenTodayKeys?: string[];
   completedAt?: string;
   pinned: boolean;
+  group?: string;
 };
 
 export type Activity = {
@@ -57,12 +60,13 @@ export type DoseEvent = {
 };
 
 const DB_NAME = "dailynote";
-const DB_VERSION = 5;
+const DB_VERSION = 6;
 const NOTES = "notes";
 const ACTIVITIES = "activities";
 const MEDICATIONS = "medications";
 const DOSE_EVENTS = "doseEvents";
 const TODAY_ITEMS = "todayItems";
+const NOTE_GROUPS = "noteGroups";
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -87,6 +91,9 @@ function openDb(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(TODAY_ITEMS)) {
         const store = db.createObjectStore(TODAY_ITEMS, { keyPath: "id" });
         store.createIndex("dateKey", "dateKey");
+      }
+      if (!db.objectStoreNames.contains(NOTE_GROUPS)) {
+        db.createObjectStore(NOTE_GROUPS, { keyPath: "id" });
       }
       if (!db.objectStoreNames.contains(DOSE_EVENTS)) {
         const store = db.createObjectStore(DOSE_EVENTS, { keyPath: "id" });
@@ -126,6 +133,22 @@ function requestResult<T>(db: IDBDatabase, storeName: string, mode: IDBTransacti
       reject(tx.error ?? requestError ?? new Error("Database transaction aborted."));
     };
   });
+}
+
+export async function getNoteGroups(): Promise<NoteGroup[]> {
+  const db = await openDb();
+  const items = await requestResult(db, NOTE_GROUPS, "readonly", store => store.getAll()) as NoteGroup[];
+  return items.sort((a, b) => a.name.localeCompare(b.name, "vi"));
+}
+
+export async function saveNoteGroup(group: NoteGroup): Promise<void> {
+  const db = await openDb();
+  await requestResult(db, NOTE_GROUPS, "readwrite", store => store.put(group));
+}
+
+export async function deleteNoteGroup(id: string): Promise<void> {
+  const db = await openDb();
+  await requestResult(db, NOTE_GROUPS, "readwrite", store => store.delete(id));
 }
 
 export async function getNotes(): Promise<Note[]> {
