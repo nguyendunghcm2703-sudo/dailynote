@@ -185,10 +185,13 @@ export default function App() {
       if (!config.enabled || !config.publicKey) throw new Error('Push service is not configured');
 
       const registration = await navigator.serviceWorker.ready;
-      browserSubscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: toBase64UrlBytes(config.publicKey)
-      });
+      browserSubscription = await registration.pushManager.getSubscription();
+      if (!browserSubscription) {
+        browserSubscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: toBase64UrlBytes(config.publicKey)
+        });
+      }
       const accessToken = localStorage.getItem(PUSH_TOKEN_KEY) || createPushAccessToken();
       // Persist the capability before the request. If the response is lost after D1 commits,
       // the next attempt reuses this token and the Worker returns the same registration.
