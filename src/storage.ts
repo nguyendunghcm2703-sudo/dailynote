@@ -35,6 +35,7 @@ export type DoseEvent = {
   dosage: string;
   scheduledAt?: string;
   dateKey?: string;
+  slotTime?: string;
   takenAt?: string;
   status: "taken" | "skipped" | "unsure";
   confirmedAt: string;
