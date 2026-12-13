@@ -570,3 +570,21 @@ body{background:#fff8ec;color:#1b2d23}
   .today-item-editor input:not([type="checkbox"]){flex-basis:100%}
   .today-item-editor .repeat-daily-option{flex-basis:100%}
 }
+
+/* Reminder date field: make it clearly tappable, with the clear button beside it. */
+.reminder-picker .reminder-row{display:flex;align-items:center;gap:6px;width:100%;padding-left:26px}
+.reminder-field{position:relative;flex:1;min-width:0}
+.reminder-picker .reminder-field input{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;margin:0;padding:8px 12px;background:#fff;border:1px solid #6c9475;cursor:pointer;text-align:left}
+.reminder-field input::-webkit-date-and-time-value{text-align:left}
+.reminder-field.empty input::-webkit-datetime-edit{opacity:0}
+.reminder-placeholder{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;color:#315640;pointer-events:none}
+.reminder-field.empty input::-webkit-calendar-picker-indicator{opacity:0}
+.reminder-row>button{flex:0 0 auto;min-width:36px;min-height:40px}
+
+/* Mark a note as important while writing it. */
+.note-draft-group{gap:8px}
+.note-draft-group select{flex:1;min-width:0}
+.draft-pin{flex:0 0 auto;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;margin-left:auto;min-height:46px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#46564b}
+.draft-pin.active{border-color:#d9a62e;background:#fff8e6;color:#8a6410}
+@media(max-width:650px){.note-draft-group{flex-wrap:wrap}.draft-pin{flex:1 0 100%;justify-content:center}}
+@media(max-width:340px){.reminder-placeholder{font-size:14px}}

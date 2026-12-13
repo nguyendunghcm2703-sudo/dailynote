@@ -62,6 +62,7 @@ export default function App() {
   const [content, setContent] = useState('');
   const [reminderAt, setReminderAt] = useState('');
   const [showReminder, setShowReminder] = useState(false);
+  const [draftPinned, setDraftPinned] = useState(false);
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
@@ -239,7 +240,7 @@ export default function App() {
       reminderAt: reminderAt ? new Date(reminderAt).toISOString() : undefined,
       todayChecklist: old?.todayChecklist ?? false,
       hiddenTodayKeys: old?.hiddenTodayKeys,
-      pinned: old?.pinned ?? false, completedAt: old?.completedAt, confirmedAt: old?.confirmedAt,
+      pinned: draftPinned, completedAt: old?.completedAt, confirmedAt: old?.confirmedAt,
       group: draftNoteGroup === "Chưa phân nhóm" ? undefined : draftNoteGroup
     };
     try {
@@ -249,6 +250,7 @@ export default function App() {
       setContent('');
       setReminderAt('');
       setShowReminder(false);
+      setDraftPinned(false);
       setEditingId(null);
       setDraftNoteGroup("Chưa phân nhóm");
       notify(old ? 'Đã cập nhật ghi chú' : 'Đã lưu ghi chú');
@@ -262,13 +264,14 @@ export default function App() {
     setContent(note.content);
     setReminderAt(toLocalInput(note.reminderAt));
     setShowReminder(Boolean(note.reminderAt));
+    setDraftPinned(note.pinned);
     setDraftNoteGroup(note.group || "Chưa phân nhóm");
     setTab('notes');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const cancelEdit = () => {
-    setEditingId(null); setContent(''); setReminderAt(''); setShowReminder(false); setDraftNoteGroup("Chưa phân nhóm");
+    setEditingId(null); setContent(''); setReminderAt(''); setShowReminder(false); setDraftPinned(false); setDraftNoteGroup("Chưa phân nhóm");
   };
 
   const saveTodayChecklistItem = async () => {
@@ -397,6 +400,7 @@ export default function App() {
     const updated = { ...note, pinned: !note.pinned, updatedAt: new Date().toISOString() };
     await saveNote(updated);
     await record(updated, updated.pinned ? 'pinned' : 'unpinned');
+    if (note.id === editingId) setDraftPinned(updated.pinned);
     await refresh();
   };
 
@@ -665,9 +669,9 @@ export default function App() {
           <section className="capture-card">
             <div className="capture-top"><div><span className="capture-kicker">{editingId ? 'SỬA GHI NHỚ' : 'GHI NHỚ'}</span><h2>{editingId ? 'Sửa nội dung' : 'Bạn cần nhớ gì?'}</h2></div><button type="button" className="capture-icon" aria-label="Bắt đầu ghi nhớ nhanh" title="Ghi nhớ nhanh" onClick={() => captureInputRef.current?.focus()}><Plus size={19}/></button></div>
             <textarea ref={captureInputRef} value={content} onChange={e => setContent(e.target.value)} onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') void addNote(); }} placeholder="Nhập điều cần nhớ..." rows={2} aria-label="Nội dung ghi nhớ" />
-            {showReminder && <div className="reminder-picker"><CalendarClock size={17}/><label htmlFor="reminder-date">Nhắc tôi vào</label><input id="reminder-date" type="datetime-local" value={reminderAt} onChange={e => setReminderAt(e.target.value)} /><button aria-label="Đóng chọn thời gian" onClick={() => { setShowReminder(false); setReminderAt(''); }}><X size={16}/></button></div>}
-            <div className="capture-actions"><div className="capture-left-actions"><button className={showReminder ? 'text-action selected' : 'text-action'} onClick={() => setShowReminder(!showReminder)}><CalendarClock size={17}/> {showReminder ? 'Bỏ thời gian nhắc' : 'Thêm thời gian nhắc'}</button>{editingId && <button className="text-action" onClick={cancelEdit}>Huỷ sửa</button>}</div><button className="primary-button" disabled={!content.trim() || busy} onClick={() => void addNote()}>{busy ? 'Đang lưu...' : editingId ? 'Lưu thay đổi' : 'Lưu ghi chú'} <ChevronRight size={16}/></button></div>
-            <div className="note-draft-group"><label htmlFor="note-group">Nhóm</label><select id="note-group" value={draftNoteGroup} onChange={e => setDraftNoteGroup(e.target.value)}>{visibleNoteGroups.map(group => <option key={group} value={group}>{group}</option>)}</select></div>
+            {showReminder && <div className="reminder-picker"><CalendarClock size={17}/><label htmlFor="reminder-date">Nhắc tôi vào</label><div className="reminder-row"><div className={reminderAt ? 'reminder-field' : 'reminder-field empty'}><input id="reminder-date" type="datetime-local" value={reminderAt} onChange={e => setReminderAt(e.target.value)} onClick={e => { try { e.currentTarget.showPicker(); } catch { /* the browser opens the picker itself */ } }} />{!reminderAt && <span className="reminder-placeholder" aria-hidden="true">Chạm để chọn ngày giờ <ChevronRight size={18}/></span>}</div><button aria-label="Đóng chọn thời gian" onClick={() => { setShowReminder(false); setReminderAt(''); }}><X size={16}/></button></div></div>}
+            <div className="capture-actions"><div className="capture-left-actions"><button className={showReminder ? 'text-action selected' : 'text-action'} onClick={() => { setShowReminder(!showReminder); if (showReminder) setReminderAt(''); }}><CalendarClock size={17}/> {showReminder ? 'Bỏ thời gian nhắc' : 'Thêm thời gian nhắc'}</button>{editingId && <button className="text-action" onClick={cancelEdit}>Huỷ sửa</button>}</div><button className="primary-button" disabled={!content.trim() || busy} onClick={() => void addNote()}>{busy ? 'Đang lưu...' : editingId ? 'Lưu thay đổi' : 'Lưu ghi chú'} <ChevronRight size={16}/></button></div>
+            <div className="note-draft-group"><label htmlFor="note-group">Nhóm</label><select id="note-group" value={draftNoteGroup} onChange={e => setDraftNoteGroup(e.target.value)}>{visibleNoteGroups.map(group => <option key={group} value={group}>{group}</option>)}</select><button type="button" className={draftPinned ? 'draft-pin active' : 'draft-pin'} aria-pressed={draftPinned} onClick={() => setDraftPinned(!draftPinned)}><Star size={18} fill={draftPinned ? 'currentColor' : 'none'}/> Quan trọng</button></div>
           </section>
           <div className="search-box"><Search size={18}/><input ref={searchInputRef} value={query} onChange={e => setQuery(e.target.value)} placeholder="Tìm trong ghi chú..." aria-label="Tìm trong ghi chú" /><kbd>⌘ / Ctrl K</kbd></div>
           {importantNotes.length > 0 && <section className="notes-important-block">
