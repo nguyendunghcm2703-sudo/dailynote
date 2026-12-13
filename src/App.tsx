@@ -516,8 +516,8 @@ export default function App() {
         {tab === 'today' && <>
           <section className="section-block today-section-block">
             <div className="section-title"><div><span className="section-icon"><CheckCircle2 size={17}/></span><h3>Hôm nay cần làm</h3></div><span className="count">{medicationsForToday.reduce((count, item) => count + getMedicationSlotsForToday(item, today).length, 0) + todaysReminders.length + todayItems.filter(item => item.dateKey === today).length}</span><button className="inline-link" onClick={() => { setEditingTodayItemId(null); setTodayItemDraft(""); setTodayItemRepeatDaily(false); setShowTodayItemEditor(true); }}><Plus size={15}/>Thêm mục</button></div>
-            <div className="check-guide"><span className="check-guide-ring" aria-hidden="true"/><span>Ở mục việc cần làm, chạm vào vòng tròn bên trái để đánh dấu <strong>đã hoàn thành</strong>. Chạm lần nữa để bỏ đánh dấu.</span></div>
-            {medicationsForToday.length > 0 && <><p className="medication-daily-hint">Thuốc theo giờ đã đặt</p><div className="check-guide medication-check-guide"><span className="check-guide-ring" aria-hidden="true"/><span>Chạm vào vòng tròn bên trái để xác nhận <strong>đã uống liều này</strong>.</span></div>
+            <div className="check-guide"><span className="check-guide-ring" aria-hidden="true"/><span>Tích vào ô vuông khi hoàn thành.</span></div>
+            {medicationsForToday.length > 0 && <><p className="medication-daily-hint">Thuốc theo giờ đã đặt</p><div className="check-guide medication-check-guide"><span className="check-guide-ring" aria-hidden="true"/><span>Tích vào ô vuông sau khi uống.</span></div>
             <div className="note-list">{medicationsForToday.flatMap(medication => {
               const slots = getMedicationSlotsForToday(medication, today);
               return slots.map(slotTime => {
