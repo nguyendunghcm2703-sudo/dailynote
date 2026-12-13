@@ -3,6 +3,8 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import './styles.css';
 
+declare const __BUILD_ID__: string;
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode><App /></React.StrictMode>
 );
@@ -24,7 +26,7 @@ if ('serviceWorker' in navigator) {
 
   window.addEventListener('load', async () => {
     try {
-      const registration = await navigator.serviceWorker.register('/sw.js');
+      const registration = await navigator.serviceWorker.register(`/sw.js?build=${__BUILD_ID__}`);
       const announceUpdate = () => {
         if (registration.waiting && navigator.serviceWorker.controller) {
           window.dispatchEvent(new Event('dailynote:update-ready'));
