@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarClock, CalendarDays, Check, CheckCheck, ChevronRight, Clock3,
-  FileText, History, Star, Folder, FolderPlus, Plus, Search, Settings, Sprout, Trash2, X,
+  FileText, History, Star, Folder, FolderPlus, Plus, Search, Settings, Sparkles, Sprout, Trash2, X,
   Pill, Sun, Bell, CheckCircle2, Pencil
 } from 'lucide-react';
 import {
