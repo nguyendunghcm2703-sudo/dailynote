@@ -370,3 +370,23 @@ body{color:#17251c;font-size:18px}
 .check-button{border-radius:6px}
 .check-button>span{display:none}
 .check-guide-ring{border-radius:4px}
+
+
+/* Completion confirmation */
+.completion-modal-backdrop{position:fixed;inset:0;background:rgba(24,35,28,.42);display:grid;place-items:center;padding:18px;z-index:50}
+.completion-modal{width:min(100%,430px);background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:0 18px 60px rgba(20,35,25,.2)}
+.completion-modal-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:22px}
+.completion-modal-heading h2{font-size:17px;font-weight:600;margin:0 0 7px;color:var(--ink)}
+.completion-modal-heading p{font-size:12px;line-height:1.6;color:#758177;margin:0;overflow-wrap:anywhere}
+.completion-modal-close{border:0;background:#f3f5f1;color:#758177;border-radius:8px;width:34px;height:34px;display:grid;place-items:center;flex:0 0 auto}
+.completion-field-label{display:block;font-size:11px;font-weight:600;color:#68756b;margin-bottom:8px}
+.completion-time-input{width:100%;min-height:46px;border:1px solid var(--line);border-radius:9px;padding:10px 12px;font-size:14px;color:var(--ink);background:#fff}
+.completion-time-input:disabled{opacity:.45;background:#f5f6f3}
+.completion-unknown-option{display:flex;align-items:center;gap:9px;margin-top:13px;font-size:11px;color:#68756b}
+.completion-unknown-option input{width:16px;height:16px;accent-color:#456d59}
+.completion-confirmation-time{display:grid;gap:5px;margin-top:20px;padding:13px;background:#f6f8f4;border-radius:10px}
+.completion-confirmation-time span,.completion-confirmation-time small{font-size:10px;color:#849087}
+.completion-confirmation-time strong{font-size:12px;color:#3b4c40}
+.completion-modal-actions{display:flex;align-items:center;justify-content:flex-end;gap:16px;margin-top:20px}
+.completion-modal-actions .primary-button{min-height:40px;padding:0 18px}
+@media(max-width:650px){.completion-modal{padding:19px;border-radius:14px}.completion-modal-heading{margin-bottom:19px}.completion-time-input{font-size:16px}}
