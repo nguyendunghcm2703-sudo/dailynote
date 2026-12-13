@@ -704,7 +704,7 @@ function activityLabel(action: Activity['action']) {
   return labels[action];
 }
 
-function NoteRow({ note, onEdit, onComplete, onPin, onDelete, onRemoveToday, onMoveGroup, groups }: {
+function NoteRow({ note, onEdit, onComplete, onPin, onDelete, onRemoveToday, onMoveGroup, groups, showCompletion }: {
   note: Note; onEdit: (note: Note) => void; onComplete: (note: Note) => void;
   onPin: (note: Note) => void; onDelete: (note: Note) => void; onRemoveToday?: (note: Note) => void;
   onMoveGroup?: (note: Note, group: string) => void; groups?: string[]; showCompletion?: boolean;
