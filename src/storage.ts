@@ -9,6 +9,7 @@ export type Note = {
   todayChecklist?: boolean;
   hiddenTodayKeys?: string[];
   completedAt?: string;
+  confirmedAt?: string;
   pinned: boolean;
   group?: string;
 };
@@ -41,6 +42,7 @@ export type TodayItem = {
   createdAt: string;
   updatedAt: string;
   completedAt?: string;
+  confirmedAt?: string;
   repeatDaily?: boolean;
   recurringFromId?: string;
   skippedDateKeys?: string[];
