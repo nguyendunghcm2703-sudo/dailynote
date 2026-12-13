@@ -5,7 +5,7 @@ import {
   Pill, Sun, Bell, CheckCircle2, Pencil
 } from 'lucide-react';
 import {
-  deleteNote, getActivities, getNotes, saveActivity, saveNote,
+  deleteNote, deleteActivity, getActivities, getNotes, saveActivity, saveNote,
   getNoteGroups, saveNoteGroup, deleteNoteGroup,
   type NoteGroup,
   getMedications, saveMedication, deleteMedication, getDoseEvents, saveDoseEvent, deleteDoseEvent,
@@ -35,6 +35,10 @@ const toLocalInput = (value?: string) => {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
 
+type CompletionUndo =
+  | { kind: "note"; item: Note; activityId: string }
+  | { kind: "todayItem"; item: TodayItem };
+
 const getMedicationSlotsForToday = (medication: Medication, today: string) => {
   const reminderIsToday = Boolean(
     medication.reminderAt && localDateKey(new Date(medication.reminderAt)) === today
@@ -61,6 +65,8 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
+  const [completionUndo, setCompletionUndo] = useState<CompletionUndo | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [medications, setMedications] = useState<Medication[]>([]);
@@ -170,9 +176,46 @@ export default function App() {
   const visibleNoteGroups = ["Chưa phân nhóm", "Cá nhân", "Gia đình", "Công việc", ...noteGroups.map(group => group.name)]
     .filter((name, index, items) => items.indexOf(name) === index);
 
+  const clearToastTimer = () => {
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = null;
+  };
+
   const notify = (message: string) => {
+    clearToastTimer();
+    setCompletionUndo(null);
     setToast(message);
-    window.setTimeout(() => setToast(''), 2600);
+    toastTimerRef.current = window.setTimeout(() => setToast(''), 2600);
+  };
+
+  const notifyWithUndo = (message: string, undo: CompletionUndo) => {
+    clearToastTimer();
+    setCompletionUndo(undo);
+    setToast(message);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast('');
+      setCompletionUndo(null);
+    }, 5000);
+  };
+
+  const undoUncheck = async () => {
+    if (!completionUndo) return;
+    const undo = completionUndo;
+    clearToastTimer();
+    setCompletionUndo(null);
+    try {
+      if (undo.kind === "note") {
+        await saveNote(undo.item);
+        await deleteActivity(undo.activityId);
+      } else {
+        await saveTodayItem(undo.item);
+      }
+      await refresh();
+      setToast("Đã khôi phục hoàn thành");
+      toastTimerRef.current = window.setTimeout(() => setToast(''), 2600);
+    } catch {
+      notify("Chưa thể hoàn tác. Vui lòng thử lại.");
+    }
   };
 
   const record = async (note: Note, action: Activity['action']) => {
@@ -181,6 +224,7 @@ export default function App() {
     };
     await saveActivity(activity);
     setActivities(items => [activity, ...items]);
+    return activity.id;
   };
 
   const addNote = async () => {
@@ -253,8 +297,11 @@ export default function App() {
   const completeTodayItem = async (item: TodayItem) => {
     if (item.completedAt || item.confirmedAt) {
       const updated = { ...item, completedAt: undefined, confirmedAt: undefined, updatedAt: new Date().toISOString() };
-      try { await saveTodayItem(updated); await refresh(); }
-      catch { notify("Chưa cập nhật được mục này."); }
+      try {
+        await saveTodayItem(updated);
+        await refresh();
+        notifyWithUndo("Đã bỏ hoàn thành", { kind: "todayItem", item });
+      } catch { notify("Chưa cập nhật được mục này."); }
       return;
     }
     setCompletionTarget({ kind: "todayItem", id: item.id });
@@ -302,10 +349,14 @@ export default function App() {
   const toggleComplete = async (note: Note) => {
     if (note.completedAt || note.confirmedAt) {
       const updated = { ...note, completedAt: undefined, confirmedAt: undefined, updatedAt: new Date().toISOString() };
-      await saveNote(updated);
-      await record(updated, 'reopened');
-      await refresh();
-      notify('Đã chuyển về chưa hoàn thành');
+      try {
+        await saveNote(updated);
+        const activityId = await record(updated, 'reopened');
+        await refresh();
+        notifyWithUndo('Đã bỏ hoàn thành', { kind: "note", item: note, activityId });
+      } catch {
+        notify('Chưa cập nhật được mục này.');
+      }
       return;
     }
     setCompletionTarget({ kind: "note", id: note.id });
@@ -692,7 +743,7 @@ export default function App() {
         </div>
       </section>
     </div>}
-    {toast && <div className="toast"><CheckCircle2 size={17}/>{toast}</div>}
+    {toast && <div className="toast"><CheckCircle2 size={17}/><span>{toast}</span>{completionUndo && <button className="toast-action" onClick={() => void undoUncheck()}>Hoàn tác</button>}</div>}
   </div>;
 }
 
