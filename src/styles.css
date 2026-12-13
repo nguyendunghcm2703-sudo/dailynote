@@ -364,3 +364,9 @@ body{color:#17251c;font-size:18px}
 @media(prefers-reduced-motion:reduce){
   .today-section-block .note-row{transition:none}
 }
+
+
+/* Use familiar square checkbox controls */
+.check-button{border-radius:6px}
+.check-button>span{display:none}
+.check-guide-ring{border-radius:4px}
