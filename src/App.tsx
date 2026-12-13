@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CalendarClock, Check, CheckCheck, ChevronRight, Clock3,
-  FileText, History, Star, Folder, FolderPlus, Plus, Search, Settings, Sparkles, Trash2, X,
+  CalendarClock, CalendarDays, Check, CheckCheck, ChevronRight, Clock3,
+  FileText, History, Star, Folder, FolderPlus, Plus, Search, Settings, Sparkles, Sprout, Trash2, X,
   Pill, Sun, Bell, CheckCircle2, Pencil
 } from 'lucide-react';
 import {
@@ -525,7 +525,7 @@ export default function App() {
     </div>}
     <aside className="sidebar">
       <a className="brand" href="#" onClick={e => { e.preventDefault(); setTab('today'); }}>
-        <span className="brand-mark"><FileText size={20} /></span>
+        <span className="brand-mark"><Sprout size={23} strokeWidth={2.2}/></span>
         <span><strong>DailyNote</strong></span>
       </a>
       <nav className="side-nav">
@@ -542,24 +542,25 @@ export default function App() {
 
     <main className="main-area">
       <header className="topbar">
-        <div className="mobile-brand"><span className="brand-mark"><FileText size={18} /></span><strong>DailyNote</strong></div>
+        <div className="mobile-brand"><span className="brand-mark"><Sprout size={22} strokeWidth={2.2}/></span><strong>DailyNote</strong></div>
         <button className="icon-button" aria-label="Cài đặt" onClick={() => notify('Cài đặt sẽ được bổ sung ở giai đoạn tiếp theo.')}><Settings size={19}/></button>
       </header>
 
       <div className="content-wrap">
-        <section className="page-heading">
-          <div>
+        <section className={tab === 'today' ? "page-heading today-hero" : "page-heading"}>
+          <div className="today-hero-copy">
             <div className="eyebrow">{new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}</div>
             <h1>{heading}</h1>
-            <p>{subtitle}</p>
+            {subtitle && <p>{subtitle}</p>}
           </div>
-          <div className="heading-decoration"><Sparkles size={22} strokeWidth={1.5}/></div>
+          <div className="heading-decoration">{tab === 'today' ? <CalendarDays size={54} strokeWidth={1.8}/> : <Sparkles size={22} strokeWidth={1.5}/>}</div>
+          {tab === 'today' && <Sprout className="hero-botanical" aria-hidden="true" strokeWidth={1.1}/>}
         </section>
 
         {tab === 'today' && <>
           <section className="section-block today-section-block">
             <div className="section-title"><div><span className="section-icon"><CheckCircle2 size={17}/></span><h3>Hôm nay cần làm</h3></div><span className="count">{medicationsForToday.reduce((count, item) => count + getMedicationSlotsForToday(item, today).length, 0) + todaysReminders.length + todayItems.filter(item => item.dateKey === today).length}</span><button className="inline-link" onClick={() => { setEditingTodayItemId(null); setTodayItemDraft(""); setTodayItemRepeatDaily(false); setShowTodayItemEditor(true); }}><Plus size={15}/>Thêm mục</button></div>
-            <div className="check-guide"><span className="check-guide-ring" aria-hidden="true"/><span>Tích vào ô vuông khi hoàn thành.</span></div>
+
             {medicationsForToday.length > 0 && <><p className="medication-daily-hint">Thuốc theo giờ đã đặt</p><div className="check-guide medication-check-guide"><span className="check-guide-ring" aria-hidden="true"/><span>Tích vào ô vuông sau khi uống.</span></div>
             <div className="note-list">{medicationsForToday.flatMap(medication => {
               const slots = getMedicationSlotsForToday(medication, today);
@@ -595,6 +596,18 @@ export default function App() {
 
           {importantNotes.length > 0 && <section className="section-block important-notes"><div className="section-title"><div><span className="section-icon important-icon"><Star size={18}/></span><h3>Ghi chú quan trọng</h3></div><span className="count">{importantNotes.length}</span></div><div className="note-list">{importantNotes.map(note => <NoteRow key={note.id} note={note} onEdit={startEdit} onComplete={toggleComplete} onPin={togglePin} onDelete={remove}/>)}</div></section>}
 
+          <section className="today-shortcuts" aria-label="Truy cập nhanh">
+            <button className="shortcut-card shortcut-medication" onClick={() => setTab('medication')}>
+              <span className="shortcut-icon"><Pill size={36} strokeWidth={2.2}/></span>
+              <span className="shortcut-copy"><strong>Thuốc</strong><small>Xác nhận uống thuốc</small></span>
+              <span className="shortcut-arrow"><ChevronRight size={22}/></span>
+            </button>
+            <button className="shortcut-card shortcut-notes" onClick={() => setTab('notes')}>
+              <span className="shortcut-icon"><FileText size={34} strokeWidth={2.1}/></span>
+              <span className="shortcut-copy"><strong>Ghi chú</strong><small>Ghi lại điều quan trọng</small></span>
+              <span className="shortcut-arrow"><ChevronRight size={22}/></span>
+            </button>
+          </section>
         </>}
 
         {tab === 'notes' && <section className="section-block notes-page">
