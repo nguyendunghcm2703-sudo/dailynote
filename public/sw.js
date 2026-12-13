@@ -1,6 +1,9 @@
+// Filled in at build time, so every release changes this file and browsers see an update.
+const BUILD = '__BUILD_ID__';
+const ASSETS = self.__ASSETS__ || [];
 const CACHE = 'dailynote-shell-v2';
 const CACHE_PREFIX = 'dailynote-shell-';
-const SHELL = ['/', '/manifest.webmanifest', '/icon.svg'];
+const SHELL = ['/', '/manifest.webmanifest', '/icon.svg', ...ASSETS];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
