@@ -671,7 +671,7 @@ export default function App() {
         </section>
         </>}
 
-        <footer className="page-footer"><span>DailyNote</span><span>Ít phải nhớ hơn. Sống trọn vẹn hơn.</span></footer>
+        <footer className="page-footer"><span>DailyNote</span><span>Nhớ ít hơn, sống sâu hơn.</span></footer>
       </div>
     </main>
 
