@@ -567,3 +567,20 @@ body{background:#fff8ec;color:#1b2d23}
   padding:0;
   white-space:nowrap;
 }
+
+/* Prevent the generic text-input rule from stretching the repeat checkbox. */
+.today-item-editor .repeat-daily-option input[type="checkbox"]{
+  flex:0 0 18px;
+  width:18px;
+  min-width:18px;
+  max-width:18px;
+  height:18px;
+  min-height:18px;
+  margin:0;
+  padding:0;
+  border:0;
+  accent-color:#315640;
+}
+.today-item-editor .repeat-daily-option{
+  gap:5px;
+}
