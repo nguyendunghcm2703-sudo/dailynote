@@ -552,3 +552,18 @@ body{background:#fff8ec;color:#1b2d23}
   .shortcut-copy small{font-size:9px}
   .shortcut-arrow{display:none}
 }
+
+
+/* Keep only the repeat-daily text close to its checkbox; preserve the existing form design. */
+.today-item-editor .repeat-daily-option{
+  display:inline-flex;
+  align-items:center;
+  align-self:flex-start;
+  flex:0 0 auto;
+  width:max-content;
+  max-width:100%;
+  gap:6px;
+  margin:0;
+  padding:0;
+  white-space:nowrap;
+}
