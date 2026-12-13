@@ -554,7 +554,7 @@ body{background:#fff8ec;color:#1b2d23}
 }
 
 
-/* Keep the daily-repeat checkbox and its label visually together in the add-item form. */
+/* Keep only the repeat-daily text close to its checkbox; preserve the existing form design. */
 .today-item-editor .repeat-daily-option{
   display:inline-flex;
   align-items:center;
@@ -562,26 +562,8 @@ body{background:#fff8ec;color:#1b2d23}
   flex:0 0 auto;
   width:max-content;
   max-width:100%;
-  gap:7px;
-  margin:0;
-  padding:7px 10px;
-  border:1px solid #e1e9dc;
-  border-radius:9px;
-  background:#f7f9f3;
-  line-height:1.35;
-  white-space:nowrap;
-}
-.today-item-editor .repeat-daily-option input{
-  width:18px;
-  height:18px;
-  min-height:18px;
+  gap:6px;
   margin:0;
   padding:0;
-  flex:0 0 18px;
-}
-@media(max-width:650px){
-  .today-item-editor .repeat-daily-option{
-    width:max-content;
-    padding:7px 9px;
-  }
+  white-space:nowrap;
 }
