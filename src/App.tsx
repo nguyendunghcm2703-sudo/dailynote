@@ -645,7 +645,7 @@ export default function App() {
             {medicationsForToday.length === 0 && todaysReminders.length === 0 && !todayItems.some(item => item.dateKey === today) && <div className="quiet-empty">Hôm nay chưa có gì cần xác nhận.</div>}
           </section>
 
-          {importantNotes.length > 0 && <section className="section-block important-notes"><div className="section-title"><div><span className="section-icon important-icon"><Star size={18}/></span><h3>Ghi chú quan trọng</h3></div><span className="count">{importantNotes.length}</span></div><div className="note-list">{importantNotes.map(note => <NoteRow key={note.id} note={note} onEdit={startEdit} onComplete={toggleComplete} onPin={togglePin} onDelete={remove}/>)}</div></section>}
+          {importantNotes.length > 0 && <section className="section-block important-notes"><div className="section-title"><div><span className="section-icon important-icon"><Star size={18}/></span><h3>Ghi chú quan trọng</h3></div><span className="count">{importantNotes.length}</span></div><div className="note-list">{importantNotes.map(note => <NoteRow key={note.id} note={note} onEdit={startEdit} onComplete={toggleComplete} onPin={togglePin} onDelete={remove} showCompletion={false}/>)}</div></section>}
 
           <section className="today-shortcuts" aria-label="Truy cập nhanh">
             <button className="shortcut-card shortcut-medication" onClick={() => setTab('medication')}>
