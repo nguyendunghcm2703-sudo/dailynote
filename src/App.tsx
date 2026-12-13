@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarClock, CalendarDays, Check, CheckCheck, ChevronRight, Clock3,
-  FileText, History, Star, Folder, FolderPlus, Plus, Search, Settings, Sparkles, Sprout, Trash2, X,
+  FileText, History, Star, Folder, FolderPlus, Plus, Search, Sparkles, Sprout, Trash2, X,
   Pill, Sun, Bell, CheckCircle2, Pencil
 } from 'lucide-react';
 import {
@@ -590,7 +590,6 @@ export default function App() {
         </button>)}
       </nav>
       <div className="sidebar-bottom">
-        <button className="settings-button" onClick={() => notify('Cài đặt sẽ được bổ sung ở giai đoạn tiếp theo.')}><Settings size={17} /> Cài đặt</button>
         <div className="version">DAILYNOTE · BẢN ĐẦU TIÊN</div>
       </div>
     </aside>
@@ -598,7 +597,6 @@ export default function App() {
     <main className="main-area">
       <header className="topbar">
         <div className="mobile-brand"><span className="brand-mark"><Sprout size={22} strokeWidth={2.2}/></span><strong>DailyNote</strong></div>
-        <button className="icon-button" aria-label="Cài đặt" onClick={() => notify('Cài đặt sẽ được bổ sung ở giai đoạn tiếp theo.')}><Settings size={19}/></button>
       </header>
 
       <div className="content-wrap">
