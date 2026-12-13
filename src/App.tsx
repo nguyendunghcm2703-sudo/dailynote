@@ -472,7 +472,7 @@ export default function App() {
     status === 'taken' ? 'Đã xác nhận uống' : status === 'skipped' ? 'Đã xác nhận bỏ qua' : 'Chưa chắc';
 
   const heading = tab === 'today' ? 'Hôm nay' : tab === 'medication' ? 'Thuốc' : tab === 'notes' ? 'Ghi chú' : 'Lịch sử';
-  const subtitle = tab === 'today' ? 'Những việc cần làm và điều cần nhớ trong ngày.' : '';
+  const subtitle = '';
 
   return <div className="app-shell">
     {updateAvailable && <div className="update-banner" role="status">
