@@ -181,6 +181,11 @@ export async function saveActivity(activity: Activity): Promise<void> {
   await requestResult(db, ACTIVITIES, "readwrite", (store) => store.put(activity));
 }
 
+export async function deleteActivity(id: string): Promise<void> {
+  const db = await openDb();
+  await requestResult(db, ACTIVITIES, "readwrite", store => store.delete(id));
+}
+
 export async function getMedications(): Promise<Medication[]> {
   const db = await openDb();
   const items = await requestResult(db, MEDICATIONS, "readonly", (store) => store.getAll()) as Medication[];
