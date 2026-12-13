@@ -293,3 +293,80 @@ body{color:#17251c;font-size:18px}
 .update-banner{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:#e8f0e8;border-bottom:1px solid #cbd9cb;color:#203b2a;font-size:14px}
 .update-banner button{border:0;border-radius:8px;background:#29483b;color:#fff;padding:8px 13px;font-size:14px;min-height:40px}
 .update-banner .update-dismiss{background:transparent;color:#405747}
+
+
+/* DailyNote visual refinement: clearer hierarchy and completion guidance */
+.page-heading{
+  padding:24px 26px;
+  border:1px solid #dce8dc;
+  border-radius:20px;
+  background:linear-gradient(118deg,#edf5ee 0%,#f6f8f2 58%,#f8f5e9 100%);
+  box-shadow:0 8px 24px rgba(38,68,47,.045);
+}
+.page-heading h1{color:#1d3828}
+.page-heading .eyebrow{color:#52735b;font-weight:600}
+.heading-decoration{
+  width:50px;height:50px;border-radius:17px;
+  background:rgba(255,255,255,.78);color:#42684d;
+  box-shadow:0 3px 12px rgba(37,68,47,.07);
+}
+.today-section-block{
+  padding:22px;
+  border:1px solid #e0e7de;
+  border-radius:18px;
+  background:linear-gradient(180deg,#fff 0%,#fcfdfb 100%);
+  box-shadow:0 8px 26px rgba(32,57,39,.045);
+}
+.today-section-block .section-title{margin-bottom:15px}
+.today-section-block .section-title h3{color:#203b2b}
+.check-guide{
+  display:flex;align-items:flex-start;gap:11px;
+  padding:12px 14px;margin:0 0 17px;
+  border:1px solid #dce9dc;border-radius:12px;
+  background:#f2f7f1;color:#405b46;
+  font-size:14px;line-height:1.65;
+}
+.check-guide strong{color:#244b36;font-weight:700}
+.check-guide-ring{
+  display:block;flex:0 0 19px;width:19px;height:19px;
+  margin-top:1px;border:2px solid #729477;border-radius:50%;
+  background:#fff;
+}
+.medication-check-guide{margin-top:-2px;margin-bottom:14px}
+.today-section-block .note-list{gap:10px}
+.today-section-block .note-row{
+  border-color:#e2e9e1;border-radius:13px;
+  box-shadow:0 2px 8px rgba(35,58,40,.025);
+  transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease;
+}
+.today-section-block .note-row:hover{
+  border-color:#c8d9c9;
+  box-shadow:0 5px 15px rgba(35,58,40,.055);
+}
+.today-section-block .note-row.completed{
+  background:#f4f8f3;border-color:#d6e4d5;
+}
+.check-button{
+  border-color:#91a994;
+  box-shadow:0 0 0 3px rgba(112,150,117,.08);
+}
+.check-button.checked{
+  background:#3f704b;border-color:#3f704b;
+  box-shadow:0 0 0 3px rgba(75,125,82,.13);
+}
+@media(max-width:650px){
+  .page-heading{padding:18px 17px;border-radius:16px;margin-bottom:20px}
+  .heading-decoration{width:42px;height:42px;border-radius:14px;flex:0 0 42px}
+  .today-section-block{padding:16px 13px;border-radius:16px}
+  .check-guide{font-size:13px;padding:11px 12px;gap:9px}
+  .today-section-block .note-row{padding:15px 11px}
+}
+@media(prefers-reduced-motion:reduce){
+  .today-section-block .note-row{transition:none}
+}
+
+
+/* Use familiar square checkbox controls */
+.check-button{border-radius:6px}
+.check-button>span{display:none}
+.check-guide-ring{border-radius:4px}
