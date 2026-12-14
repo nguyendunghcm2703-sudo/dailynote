@@ -233,3 +233,51 @@ export async function deleteTodayItem(id: string): Promise<void> {
   const db = await openDb();
   await requestResult(db, TODAY_ITEMS, "readwrite", store => store.delete(id));
 }
+
+// Backup: everything the app stores on this device, as one JSON document.
+const BACKUP_STORES = {
+  [NOTES]: ["id", "content", "createdAt"],
+  [ACTIVITIES]: ["id", "content", "at", "action"],
+  [MEDICATIONS]: ["id", "name", "createdAt"],
+  [DOSE_EVENTS]: ["id", "medicationId", "confirmedAt"],
+  [TODAY_ITEMS]: ["id", "content", "dateKey", "createdAt"],
+  [NOTE_GROUPS]: ["id", "name"]
+} as const;
+
+export type Backup = { app: "dailynote"; exportedAt: string; data: Record<string, unknown[]> };
+
+export async function exportBackup(): Promise<Backup> {
+  const data: Record<string, unknown[]> = {};
+  for (const name of Object.keys(BACKUP_STORES)) {
+    const db = await openDb();
+    data[name] = await requestResult(db, name, "readonly", store => store.getAll());
+  }
+  return { app: "dailynote", exportedAt: new Date().toISOString(), data };
+}
+
+// Throws if the file is not a complete DailyNote backup, before anything is written.
+export function parseBackup(text: string): Backup {
+  const backup = JSON.parse(text) as Backup;
+  if (backup?.app !== "dailynote" || !backup.data) throw new Error("Not a DailyNote backup.");
+  for (const [name, fields] of Object.entries(BACKUP_STORES)) {
+    const records = backup.data[name];
+    if (!Array.isArray(records)) throw new Error(`Backup is missing ${name}.`);
+    for (const record of records as Record<string, unknown>[]) {
+      if (!record || fields.some(field => typeof record[field] !== "string")) throw new Error(`Invalid record in ${name}.`);
+    }
+  }
+  return backup;
+}
+
+// Adds the backup to what is already here in one transaction. Nothing is deleted;
+// a record with the same id takes the version from the file.
+export async function restoreBackup(backup: Backup): Promise<void> {
+  const db = await openDb();
+  const names = Object.keys(BACKUP_STORES);
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(names, "readwrite");
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onabort = () => { db.close(); reject(tx.error ?? new Error("Restore failed.")); };
+    for (const name of names) for (const record of backup.data[name]) tx.objectStore(name).put(record);
+  });
+}
