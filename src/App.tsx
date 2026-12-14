@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CalendarClock, CalendarDays, Check, CheckCheck, ChevronRight, Clock3,
+  CalendarClock, Check, CheckCheck, ChevronRight, Clock3,
   FileText, History, Star, Folder, FolderPlus, Plus, Search, Sparkles, Sprout, Trash2, X,
-  Pill, Sun, Bell, CheckCircle2, Pencil
+  Pill, Sun, House, Bell, CheckCircle2, Pencil
 } from 'lucide-react';
 import {
   deleteNote, getActivities, getNotes, saveActivity, saveNote,
@@ -15,7 +15,7 @@ import {
 
 type Tab = 'today' | 'medication' | 'notes' | 'history';
 const tabs: { id: Tab; label: string; icon: typeof Sun }[] = [
-  { id: 'today', label: 'Hôm nay', icon: Sun },
+  { id: 'today', label: 'Trang chủ', icon: House },
   { id: 'medication', label: 'Thuốc', icon: Pill },
   { id: 'notes', label: 'Ghi chú', icon: FileText },
   { id: 'history', label: 'Lịch sử', icon: History }
@@ -60,6 +60,7 @@ export default function App() {
   const [content, setContent] = useState('');
   const [reminderAt, setReminderAt] = useState('');
   const [showReminder, setShowReminder] = useState(false);
+  const [showOverdue, setShowOverdue] = useState(false);
   const [draftPinned, setDraftPinned] = useState(false);
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
@@ -163,7 +164,17 @@ export default function App() {
   }, []);
 
   const today = localDateKey(new Date());
-  const todaysReminders = useMemo(() => notes.filter(n => !n.completedAt && !n.confirmedAt && !n.hiddenTodayKeys?.includes(today) && (n.todayChecklist || (n.reminderAt && localDateKey(new Date(n.reminderAt)) === today))), [notes, today]);
+  // Today's list follows the reminder date. A finished note stays for the rest of the day so it can be unticked.
+  const todaysReminders = useMemo(() => notes.filter(n => {
+    if (n.hiddenTodayKeys?.includes(today)) return false;
+    const reminderDay = n.reminderAt ? localDateKey(new Date(n.reminderAt)) : undefined;
+    const doneAt = n.confirmedAt || n.completedAt;
+    if (reminderDay === today) return true;
+    if (doneAt) return localDateKey(new Date(doneAt)) === today && (reminderDay ? reminderDay < today : Boolean(n.todayChecklist));
+    return !reminderDay && Boolean(n.todayChecklist);
+  }), [notes, today]);
+  const overdueNotes = notes.filter(n => !n.completedAt && !n.confirmedAt && n.reminderAt && localDateKey(new Date(n.reminderAt)) < today);
+  const pendingReminderCount = todaysReminders.filter(n => !n.completedAt && !n.confirmedAt).length;
   const medicationsForToday = useMemo(
     () => medications.filter(item => item.active && getMedicationSlotsForToday(item, today).length > 0),
     [medications, today]
@@ -207,7 +218,8 @@ export default function App() {
       createdAt: old?.createdAt ?? now, updatedAt: now,
       reminderAt: reminderAt ? new Date(reminderAt).toISOString() : undefined,
       todayChecklist: old?.todayChecklist ?? false,
-      hiddenTodayKeys: old?.hiddenTodayKeys,
+      // A new date cancels an earlier "hide from today".
+      hiddenTodayKeys: toLocalInput(old?.reminderAt) === reminderAt ? old?.hiddenTodayKeys : undefined,
       pinned: draftPinned, completedAt: old?.completedAt, confirmedAt: old?.confirmedAt,
       group: draftNoteGroup === "Chưa phân nhóm" ? undefined : draftNoteGroup
     };
@@ -544,7 +556,7 @@ export default function App() {
   const doseStatusLabel = (status: DoseEvent['status']) =>
     status === 'taken' ? 'Đã xác nhận uống' : status === 'skipped' ? 'Đã xác nhận bỏ qua' : 'Chưa chắc';
 
-  const heading = tab === 'today' ? 'Hôm nay' : tab === 'medication' ? 'Thuốc' : tab === 'notes' ? 'Ghi chú' : 'Lịch sử';
+  const heading = tab === 'today' ? 'Trang chủ' : tab === 'medication' ? 'Thuốc' : tab === 'notes' ? 'Ghi chú' : 'Lịch sử';
   const subtitle = '';
 
   return <div className="app-shell">
@@ -561,7 +573,7 @@ export default function App() {
       <nav className="side-nav">
         {tabs.map(item => <button key={item.id} className={tab === item.id ? 'nav-item active' : 'nav-item'} onClick={() => setTab(item.id)}>
           <item.icon size={18} strokeWidth={1.8} /><span>{item.label}</span>
-          {item.id === 'today' && todaysReminders.length > 0 && <em>{todaysReminders.length}</em>}
+          {item.id === 'today' && pendingReminderCount > 0 && <em>{pendingReminderCount}</em>}
         </button>)}
       </nav>
       <div className="sidebar-bottom">
@@ -575,20 +587,23 @@ export default function App() {
       </header>
 
       <div className="content-wrap">
-        <section className={tab === 'today' ? "page-heading today-hero" : "page-heading"}>
+        {tab !== 'today' && <section className="page-heading">
           <div className="today-hero-copy">
             <div className="eyebrow">{new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}</div>
             <h1>{heading}</h1>
             {subtitle && <p>{subtitle}</p>}
           </div>
-          <div className="heading-decoration">{tab === 'today' ? <CalendarDays size={54} strokeWidth={1.8}/> : <Sparkles size={22} strokeWidth={1.5}/>}</div>
-          {tab === 'today' && <Sprout className="hero-botanical" aria-hidden="true" strokeWidth={1.1}/>}
-        </section>
+          <div className="heading-decoration"><Sparkles size={22} strokeWidth={1.5}/></div>
+        </section>}
 
         {tab === 'today' && <>
           <section className="section-block today-section-block">
-            <div className="section-title"><div><span className="section-icon"><CheckCircle2 size={17}/></span><h3>Hôm nay cần làm</h3></div><span className="count">{medicationsForToday.reduce((count, item) => count + getMedicationSlotsForToday(item, today).length, 0) + todaysReminders.length + todayItems.filter(item => item.dateKey === today).length}</span><button className="inline-link" onClick={() => { setEditingTodayItemId(null); setTodayItemDraft(""); setTodayItemRepeatDaily(false); setShowTodayItemEditor(true); }}><Plus size={15}/>Thêm mục</button></div>
+            <div className="section-title"><div><span className="section-icon"><CheckCircle2 size={17}/></span><h3>Hôm nay<small className="today-date">{new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}</small></h3></div><span className="count">{medicationsForToday.reduce((count, item) => count + getMedicationSlotsForToday(item, today).length, 0) + todaysReminders.length + todayItems.filter(item => item.dateKey === today).length}</span><button className="inline-link" onClick={() => { setEditingTodayItemId(null); setTodayItemDraft(""); setTodayItemRepeatDaily(false); setShowTodayItemEditor(true); }}><Plus size={15}/>Thêm mục</button></div>
 
+            {overdueNotes.length > 0 && <>
+              <button type="button" className="overdue-toggle" aria-expanded={showOverdue} onClick={() => setShowOverdue(!showOverdue)}><Clock3 size={20}/><span>Còn {overdueNotes.length} việc chưa làm từ hôm trước</span><ChevronRight size={20}/></button>
+              {showOverdue && <div className="note-list overdue-list">{overdueNotes.map(note => <NoteRow key={note.id} note={note} onEdit={startEdit} onComplete={toggleComplete} onPin={togglePin} onDelete={remove}/>)}</div>}
+            </>}
             {medicationsForToday.length > 0 && <><p className="medication-daily-hint">Thuốc theo giờ đã đặt</p><div className="check-guide medication-check-guide"><span className="check-guide-ring" aria-hidden="true"/><span>Tích vào ô vuông sau khi uống.</span></div>
             <div className="note-list">{medicationsForToday.flatMap(medication => {
               const slots = getMedicationSlotsForToday(medication, today);

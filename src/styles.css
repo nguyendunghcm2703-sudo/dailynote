@@ -601,3 +601,11 @@ body{background:#fff8ec;color:#1b2d23}
 .completion-modal-actions button{flex:1;min-height:52px;font-size:16px;justify-content:center}
 .completion-modal-actions .primary-button{min-height:52px}
 .secondary-choice{border:1px solid #6c9475;background:#fff;color:#315640;border-radius:8px;font-weight:600}
+
+/* Home page: one "Hôm nay" block on top, with the date and overdue reminder. */
+.today-section-block .section-title h3{font-size:22px}
+.today-date{display:block;margin-top:4px;font-size:13px;font-weight:600;letter-spacing:0;color:#61765c}
+.overdue-toggle{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;margin-top:10px;padding:10px 12px;border:1px solid #d9a62e;border-radius:10px;background:#fff8e6;color:#6f5008;font-size:15px;font-weight:600;text-align:left}
+.overdue-toggle span{flex:1}
+.overdue-toggle svg{flex:0 0 auto}
+.overdue-toggle[aria-expanded="true"] svg:last-child{transform:rotate(90deg)}
