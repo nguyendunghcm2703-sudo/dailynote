@@ -609,3 +609,15 @@ body{background:#fff8ec;color:#1b2d23}
 .overdue-toggle span{flex:1}
 .overdue-toggle svg{flex:0 0 auto}
 .overdue-toggle[aria-expanded="true"] svg:last-child{transform:rotate(90deg)}
+
+/* Second round of older-user fixes. */
+.restore-hidden{display:block;width:100%;min-height:48px;margin-top:10px;border:1px dashed #6c9475;border-radius:10px;background:#fff;color:#315640;font-size:15px}
+.medication-card-head{flex-wrap:wrap}
+.medication-card-actions{flex:1 0 100%;gap:10px}
+.medication-card-actions .text-action{justify-content:center;min-width:72px;min-height:48px;padding:8px 14px;border:1px solid #cfd8cf;border-radius:8px;font-size:15px;color:#315640}
+.medication-card-actions .text-action:last-child{margin-left:auto;border-color:#dcc4be;color:#9a4a3c}
+.inactive-medication{flex-wrap:wrap}
+.capture-left-actions .text-action:first-child{border:1px solid #6c9475;border-radius:8px;padding:8px 12px;color:#315640;background:#fff}
+.more-details{color:#315640;font-weight:600}
+.more-details[aria-expanded="true"] svg{transform:rotate(90deg)}
+@media(max-width:650px){.search-box kbd{display:none}}
