@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
+import { ArrowDown,
   CalendarClock, Check, CheckCheck, ChevronRight, Clock3,
   FileText, History, Star, Folder, FolderPlus, Plus, Search, Sprout, Trash2, X,
   Pill, Sun, House, Bell, CheckCircle2, Pencil
@@ -356,6 +356,12 @@ export default function App() {
     } catch { notify('File này không phải file sao lưu DailyNote.'); }
   };
 
+  const hasUnticked = pendingReminderCount > 0
+    || todayItems.some(item => item.dateKey === today && !item.completedAt && !item.confirmedAt)
+    || medicationsForToday.some(medication => getMedicationSlotsForToday(medication, today).some(slot =>
+      !doseEvents.some(event => event.medicationId === medication.id && (event.dateKey === today ? (event.slotTime || '') === slot
+        : !event.dateKey && !slot && Boolean(event.scheduledAt) && localDateKey(new Date(event.scheduledAt!)) === today))));
+
   const askHide = (content: string, run: () => Promise<void>) =>
     setUncheckPrompt({ title: 'Ẩn khỏi hôm nay?', content, confirmLabel: 'Ẩn', cancelLabel: 'Không ẩn', run });
 
@@ -664,7 +670,8 @@ export default function App() {
               <button type="button" className="overdue-toggle" aria-expanded={showOverdue} onClick={() => setShowOverdue(!showOverdue)}><Clock3 size={20}/><span>Còn {overdueNotes.length} việc chưa làm từ hôm trước</span><ChevronRight size={20}/></button>
               {showOverdue && <div className="note-list overdue-list">{overdueNotes.map(note => <NoteRow key={note.id} note={note} onEdit={startEdit} onComplete={toggleComplete} onPin={togglePin} onDelete={remove}/>)}</div>}
             </>}
-            {medicationsForToday.length > 0 && <><p className="medication-daily-hint">Thuốc theo giờ đã đặt</p><div className="check-guide medication-check-guide"><span className="check-guide-ring" aria-hidden="true"/><span>Tích vào ô vuông sau khi uống.</span></div>
+            {hasUnticked && <p className="tick-hint"><ArrowDown size={20}/>Làm rồi thì chạm vào ô vuông</p>}
+            {medicationsForToday.length > 0 && <><p className="medication-daily-hint">Thuốc theo giờ đã đặt</p>
             <div className="note-list">{medicationsForToday.flatMap(medication => {
               const slots = getMedicationSlotsForToday(medication, today);
               return slots.map(slotTime => {
@@ -783,7 +790,7 @@ export default function App() {
     {completionTarget && <div className="completion-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setCompletionTarget(null); }}>
       <section className="completion-modal" role="dialog" aria-modal="true" aria-labelledby="completion-modal-title">
         <div className="completion-modal-heading">
-          <div><h2 id="completion-modal-title">Đã làm xong?</h2><p>{completionTarget.kind === "note" ? notes.find(item => item.id === completionTarget.id)?.content : todayItems.find(item => item.id === completionTarget.id)?.content}</p></div>
+          <div><h2 id="completion-modal-title">Bạn làm rồi phải không?</h2><p>{completionTarget.kind === "note" ? notes.find(item => item.id === completionTarget.id)?.content : todayItems.find(item => item.id === completionTarget.id)?.content}</p></div>
           <button className="completion-modal-close" aria-label="Đóng" onClick={() => setCompletionTarget(null)}><X size={18}/></button>
         </div>
         {showCompletionTime ? <>
@@ -793,7 +800,7 @@ export default function App() {
         </> : <button type="button" className="text-action change-time-button" onClick={() => setShowCompletionTime(true)}><Clock3 size={18}/> Đổi giờ</button>}
         <div className="completion-modal-actions">
           <button className="secondary-choice" onClick={() => setCompletionTarget(null)}>Chưa</button>
-          <button className="primary-button" onClick={() => void confirmCompletion()}>Đã xong</button>
+          <button className="primary-button" onClick={() => void confirmCompletion()}>Rồi</button>
         </div>
       </section>
     </div>}

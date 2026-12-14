@@ -629,3 +629,5 @@ body{background:#fff8ec;color:#1b2d23}
 .backup-actions button{flex:1;min-height:52px;font-size:16px;justify-content:center}
 .today-section-block .section-title{flex-wrap:wrap}
 .today-section-block .section-title .inline-link{flex:1 0 100%;justify-content:center;min-height:48px;border:1px solid #6c9475;border-radius:10px;font-size:15px}
+
+.tick-hint{display:flex;align-items:center;gap:8px;margin:14px 0 4px;font-size:17px;font-weight:650;color:#17603e}
