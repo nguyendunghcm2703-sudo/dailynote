@@ -631,3 +631,10 @@ body{background:#fff8ec;color:#1b2d23}
 .today-section-block .section-title .inline-link{flex:1 0 100%;justify-content:center;min-height:48px;border:1px solid #6c9475;border-radius:10px;font-size:15px}
 
 .tick-hint{display:flex;align-items:center;gap:8px;margin:14px 0 4px;font-size:17px;font-weight:650;color:#17603e}
+
+/* Today list: compact rows, tap the text to tick, buttons only while editing. */
+.today-section-block.hide-actions .note-list:not(.overdue-list) .note-actions{display:none}
+.note-body.tappable{cursor:pointer}
+.edit-list-toggle{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin-top:12px;border:1px solid #cfd8cf;border-radius:10px;background:#fff;color:#315640;font-size:15px;font-weight:600}
+.late-dose{color:#a35200;font-weight:700}
+.medication-form,.today-item-editor{scroll-margin-top:90px}
