@@ -5,7 +5,7 @@ import {
   Pill, Sun, Bell, CheckCircle2, Pencil
 } from 'lucide-react';
 import {
-  deleteNote, deleteActivity, getActivities, getNotes, saveActivity, saveNote,
+  deleteNote, getActivities, getNotes, saveActivity, saveNote,
   getNoteGroups, saveNoteGroup, deleteNoteGroup,
   type NoteGroup,
   getMedications, saveMedication, deleteMedication, getDoseEvents, saveDoseEvent, deleteDoseEvent,
@@ -35,9 +35,7 @@ const toLocalInput = (value?: string) => {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
 
-type CompletionUndo =
-  | { kind: "note"; item: Note; activityId: string }
-  | { kind: "todayItem"; item: TodayItem };
+
 
 const getMedicationSlotsForToday = (medication: Medication, today: string) => {
   const reminderIsToday = Boolean(
@@ -66,7 +64,8 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
-  const [completionUndo, setCompletionUndo] = useState<CompletionUndo | null>(null);
+  const [uncheckPrompt, setUncheckPrompt] = useState<{ title: string; content: string; run: () => Promise<void> } | null>(null);
+  const [showCompletionTime, setShowCompletionTime] = useState(false);
   const toastTimerRef = useRef<number | null>(null);
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -184,39 +183,8 @@ export default function App() {
 
   const notify = (message: string) => {
     clearToastTimer();
-    setCompletionUndo(null);
     setToast(message);
     toastTimerRef.current = window.setTimeout(() => setToast(''), 2600);
-  };
-
-  const notifyWithUndo = (message: string, undo: CompletionUndo) => {
-    clearToastTimer();
-    setCompletionUndo(undo);
-    setToast(message);
-    toastTimerRef.current = window.setTimeout(() => {
-      setToast('');
-      setCompletionUndo(null);
-    }, 5000);
-  };
-
-  const undoUncheck = async () => {
-    if (!completionUndo) return;
-    const undo = completionUndo;
-    clearToastTimer();
-    setCompletionUndo(null);
-    try {
-      if (undo.kind === "note") {
-        await saveNote(undo.item);
-        await deleteActivity(undo.activityId);
-      } else {
-        await saveTodayItem(undo.item);
-      }
-      await refresh();
-      setToast("Đã khôi phục hoàn thành");
-      toastTimerRef.current = window.setTimeout(() => setToast(''), 2600);
-    } catch {
-      notify("Chưa thể hoàn tác. Vui lòng thử lại.");
-    }
   };
 
   const record = async (note: Note, action: Activity['action']) => {
@@ -299,17 +267,19 @@ export default function App() {
 
   const completeTodayItem = async (item: TodayItem) => {
     if (item.completedAt || item.confirmedAt) {
-      const updated = { ...item, completedAt: undefined, confirmedAt: undefined, updatedAt: new Date().toISOString() };
-      try {
-        await saveTodayItem(updated);
-        await refresh();
-        notifyWithUndo("Đã bỏ hoàn thành", { kind: "todayItem", item });
-      } catch { notify("Chưa cập nhật được mục này."); }
+      setUncheckPrompt({ title: 'Bỏ đánh dấu đã xong?', content: item.content, run: async () => {
+        try {
+          await saveTodayItem({ ...item, completedAt: undefined, confirmedAt: undefined, updatedAt: new Date().toISOString() });
+          await refresh();
+          notify('Đã bỏ đánh dấu');
+        } catch { notify('Chưa cập nhật được mục này.'); }
+      } });
       return;
     }
     setCompletionTarget({ kind: "todayItem", id: item.id });
     setCompletionTimeDraft(toLocalInput(new Date().toISOString()));
     setCompletionTimeUnknown(false);
+    setShowCompletionTime(false);
   };
 
   const removeTodayItem = async (item: TodayItem) => {
@@ -351,20 +321,21 @@ export default function App() {
 
   const toggleComplete = async (note: Note) => {
     if (note.completedAt || note.confirmedAt) {
-      const updated = { ...note, completedAt: undefined, confirmedAt: undefined, updatedAt: new Date().toISOString() };
-      try {
-        await saveNote(updated);
-        const activityId = await record(updated, 'reopened');
-        await refresh();
-        notifyWithUndo('Đã bỏ hoàn thành', { kind: "note", item: note, activityId });
-      } catch {
-        notify('Chưa cập nhật được mục này.');
-      }
+      setUncheckPrompt({ title: 'Bỏ đánh dấu đã xong?', content: note.content, run: async () => {
+        try {
+          const updated = { ...note, completedAt: undefined, confirmedAt: undefined, updatedAt: new Date().toISOString() };
+          await saveNote(updated);
+          await record(updated, 'reopened');
+          await refresh();
+          notify('Đã bỏ đánh dấu');
+        } catch { notify('Chưa cập nhật được mục này.'); }
+      } });
       return;
     }
     setCompletionTarget({ kind: "note", id: note.id });
     setCompletionTimeDraft(toLocalInput(new Date().toISOString()));
     setCompletionTimeUnknown(false);
+    setShowCompletionTime(false);
   };
 
   const confirmCompletion = async () => {
@@ -511,21 +482,25 @@ export default function App() {
       event.medicationId === medication.id && event.dateKey === dateKey &&
       (event.slotTime || '') === slotTime
     ) ?? doseEvents.find(event => event.id === medication.id + ':' + dateKey && event.medicationId === medication.id && event.dateKey === dateKey && (!slotTime || slotTime === medication.times?.[0]));
+    if (existing) {
+      setUncheckPrompt({ title: 'Bỏ xác nhận đã uống?', content: medication.name, run: async () => {
+        try {
+          await deleteDoseEvent(existing.id);
+          setDoseEvents(items => items.filter(event => event.id !== existing.id));
+          notify('Đã bỏ xác nhận lần này');
+        } catch { notify('Chưa cập nhật được xác nhận. Vui lòng thử lại.'); }
+      } });
+      return;
+    }
     try {
-      if (existing) {
-        await deleteDoseEvent(existing.id);
-        setDoseEvents(items => items.filter(event => event.id !== existing.id));
-        notify('Đã bỏ xác nhận lần này');
-      } else {
-        const event: DoseEvent = {
-          id: eventId, medicationId: medication.id, medicationName: medication.name,
-          dosage: medication.dosage || '', dateKey, slotTime: slotTime || undefined,
-          status: 'taken', confirmedAt: new Date().toISOString()
-        };
-        await saveDoseEvent(event);
-        setDoseEvents(items => [event, ...items]);
-        notify('Đã ghi nhận lần uống này');
-      }
+      const event: DoseEvent = {
+        id: eventId, medicationId: medication.id, medicationName: medication.name,
+        dosage: medication.dosage || '', dateKey, slotTime: slotTime || undefined,
+        status: 'taken', confirmedAt: new Date().toISOString()
+      };
+      await saveDoseEvent(event);
+      setDoseEvents(items => [event, ...items]);
+      notify('Đã ghi nhận lần uống này');
     } catch {
       notify('Chưa cập nhật được xác nhận. Vui lòng thử lại.');
     }
@@ -636,13 +611,13 @@ export default function App() {
                       <button className="text-action" onClick={() => setEditingTakenAtId(null)}>Huỷ</button>
                     </div>}
                   </div>
-                  <div className="note-actions"><button aria-label="Sửa lịch thuốc" title="Sửa thuốc" onClick={() => { startEditMedication(medication); setTab("medication"); }}><Pencil size={16}/></button><button aria-label="Ẩn lần này khỏi hôm nay" title="Chỉ ẩn khỏi hôm nay" onClick={() => void hideMedicationSlotToday(medication, slotTime)}><X size={16}/></button></div>
+                  <div className="note-actions"><button aria-label="Sửa lịch thuốc" title="Sửa thuốc" onClick={() => { startEditMedication(medication); setTab("medication"); }}><Pencil size={16}/><span>Sửa</span></button><button aria-label="Ẩn lần này khỏi hôm nay" title="Chỉ ẩn khỏi hôm nay" onClick={() => void hideMedicationSlotToday(medication, slotTime)}><X size={16}/><span>Ẩn</span></button></div>
                   {event && editingTakenAtId !== event.id && <button className="text-action taken-at-button" onClick={() => { setTakenAtDraft(toLocalInput(event.takenAt)); setEditingTakenAtId(event.id); }}>{event.takenAt ? 'Sửa giờ uống' : 'Thêm giờ uống'}</button>}
                 </article>;
               });
             })}</div></>}
             {todaysReminders.length > 0 && <><p className="medication-daily-hint">Việc cần làm</p><div className="note-list">{todaysReminders.map(note => <NoteRow key={note.id} note={note} onEdit={startEdit} onComplete={toggleComplete} onPin={togglePin} onDelete={remove} onRemoveToday={hideNoteToday}/>)}</div></>}
-            {todayItems.some(item => item.dateKey === today) && <><p className="medication-daily-hint">Mục khác</p><div className="note-list">{todayItems.filter(item => item.dateKey === today).map(item => <article className={item.completedAt || item.confirmedAt ? "note-row completed" : "note-row"} key={item.id}><button className={item.completedAt || item.confirmedAt ? "check-button checked" : "check-button"} aria-label={item.completedAt || item.confirmedAt ? "Bỏ đánh dấu hoàn thành" : "Đánh dấu mục đã hoàn thành"} onClick={() => void completeTodayItem(item)}>{item.completedAt || item.confirmedAt ? <Check size={15}/> : <span/>}</button><div className="note-body" role="button" tabIndex={0} aria-label={`Chỉnh sửa mục: ${item.content}`} onClick={() => { const source = item.recurringFromId ? todayItems.find(entry => entry.id === item.recurringFromId) : item; setEditingTodayItemId(item.id); setTodayItemDraft(item.content); setTodayItemRepeatDaily(Boolean(source?.repeatDaily)); setShowTodayItemEditor(true); }} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); const source = item.recurringFromId ? todayItems.find(entry => entry.id === item.recurringFromId) : item; setEditingTodayItemId(item.id); setTodayItemDraft(item.content); setTodayItemRepeatDaily(Boolean(source?.repeatDaily)); setShowTodayItemEditor(true); } }}><div className="note-text">{item.content}</div><div className="note-meta">{(item.completedAt || item.confirmedAt) && <span><CheckCheck size={13}/>{item.completedAt ? `Đã hoàn thành · ${timeLabel(item.completedAt)}` : "Đã hoàn thành · Chưa xác định"}</span>}{item.confirmedAt ? <span>Xác nhận · {timeLabel(item.confirmedAt)}</span> : null}</div></div><div className="note-actions"><button className="edit-action" aria-label="Sửa mục hôm nay" onClick={() => { const source = item.recurringFromId ? todayItems.find(entry => entry.id === item.recurringFromId) : item; setEditingTodayItemId(item.id); setTodayItemDraft(item.content); setTodayItemRepeatDaily(Boolean(source?.repeatDaily)); setShowTodayItemEditor(true); }}><Pencil size={17}/></button><button className="delete-action" aria-label="Xoá mục hôm nay" onClick={() => void removeTodayItem(item)}><Trash2 size={17}/></button></div></article>)}</div></>}
+            {todayItems.some(item => item.dateKey === today) && <><p className="medication-daily-hint">Mục khác</p><div className="note-list">{todayItems.filter(item => item.dateKey === today).map(item => <article className={item.completedAt || item.confirmedAt ? "note-row completed" : "note-row"} key={item.id}><button className={item.completedAt || item.confirmedAt ? "check-button checked" : "check-button"} aria-label={item.completedAt || item.confirmedAt ? "Bỏ đánh dấu hoàn thành" : "Đánh dấu mục đã hoàn thành"} onClick={() => void completeTodayItem(item)}>{item.completedAt || item.confirmedAt ? <Check size={15}/> : <span/>}</button><div className="note-body" role="button" tabIndex={0} aria-label={`Chỉnh sửa mục: ${item.content}`} onClick={() => { const source = item.recurringFromId ? todayItems.find(entry => entry.id === item.recurringFromId) : item; setEditingTodayItemId(item.id); setTodayItemDraft(item.content); setTodayItemRepeatDaily(Boolean(source?.repeatDaily)); setShowTodayItemEditor(true); }} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); const source = item.recurringFromId ? todayItems.find(entry => entry.id === item.recurringFromId) : item; setEditingTodayItemId(item.id); setTodayItemDraft(item.content); setTodayItemRepeatDaily(Boolean(source?.repeatDaily)); setShowTodayItemEditor(true); } }}><div className="note-text">{item.content}</div><div className="note-meta">{(item.completedAt || item.confirmedAt) && <span><CheckCheck size={13}/>{item.completedAt ? `Đã hoàn thành · ${timeLabel(item.completedAt)}` : "Đã hoàn thành · Chưa xác định"}</span>}{item.confirmedAt ? <span>Xác nhận · {timeLabel(item.confirmedAt)}</span> : null}</div></div><div className="note-actions"><button className="edit-action" aria-label="Sửa mục hôm nay" onClick={() => { const source = item.recurringFromId ? todayItems.find(entry => entry.id === item.recurringFromId) : item; setEditingTodayItemId(item.id); setTodayItemDraft(item.content); setTodayItemRepeatDaily(Boolean(source?.repeatDaily)); setShowTodayItemEditor(true); }}><Pencil size={17}/><span>Sửa</span></button><button className="delete-action" aria-label="Xoá mục hôm nay" onClick={() => void removeTodayItem(item)}><Trash2 size={17}/><span>Xoá</span></button></div></article>)}</div></>}
             {showTodayItemEditor && <div className="today-item-editor"><input ref={todayItemInputRef} value={todayItemDraft} onChange={e => setTodayItemDraft(e.target.value)} onKeyDown={e => { if (e.key === "Enter") void saveTodayChecklistItem(); if (e.key === "Escape") { setTodayItemDraft(""); setTodayItemRepeatDaily(false); setEditingTodayItemId(null); setShowTodayItemEditor(false); } }} placeholder="Nhập nội dung cần xác nhận..." aria-label="Mục cần xác nhận hôm nay"/><label className="repeat-daily-option"><input type="checkbox" checked={todayItemRepeatDaily} onChange={e => setTodayItemRepeatDaily(e.target.checked)}/>Lặp lại mỗi ngày</label><button className="primary-button" disabled={!todayItemDraft.trim()} onClick={() => void saveTodayChecklistItem()}>{editingTodayItemId ? "Lưu thay đổi" : "Lưu mục"}</button><button className="text-action" onClick={() => { setTodayItemDraft(""); setTodayItemRepeatDaily(false); setEditingTodayItemId(null); setShowTodayItemEditor(false); }}>Huỷ</button></div>}
             {medicationsForToday.length === 0 && todaysReminders.length === 0 && !todayItems.some(item => item.dateKey === today) && <div className="quiet-empty">Hôm nay chưa có gì cần xác nhận.</div>}
           </section>
@@ -732,20 +707,30 @@ export default function App() {
     {completionTarget && <div className="completion-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setCompletionTarget(null); }}>
       <section className="completion-modal" role="dialog" aria-modal="true" aria-labelledby="completion-modal-title">
         <div className="completion-modal-heading">
-          <div><h2 id="completion-modal-title">Xác nhận hoàn thành</h2><p>{completionTarget.kind === "note" ? notes.find(item => item.id === completionTarget.id)?.content : todayItems.find(item => item.id === completionTarget.id)?.content}</p></div>
+          <div><h2 id="completion-modal-title">Đã làm xong?</h2><p>{completionTarget.kind === "note" ? notes.find(item => item.id === completionTarget.id)?.content : todayItems.find(item => item.id === completionTarget.id)?.content}</p></div>
           <button className="completion-modal-close" aria-label="Đóng" onClick={() => setCompletionTarget(null)}><X size={18}/></button>
         </div>
-        <label className="completion-field-label" htmlFor="completion-time">Thời gian hoàn thành</label>
-        <input id="completion-time" className="completion-time-input" type="datetime-local" value={completionTimeDraft} disabled={completionTimeUnknown} onChange={event => setCompletionTimeDraft(event.target.value)} />
-        <label className="completion-unknown-option"><input type="checkbox" checked={completionTimeUnknown} onChange={event => setCompletionTimeUnknown(event.target.checked)}/>Chưa xác định thời gian hoàn thành</label>
-        <div className="completion-confirmation-time"><span>Thời gian xác nhận</span><strong>Ghi nhận tại thời điểm nhấn Xác nhận</strong><small>Thời gian sẽ được lưu chính xác khi bạn xác nhận.</small></div>
+        {showCompletionTime ? <>
+          <label className="completion-field-label" htmlFor="completion-time">Làm xong lúc</label>
+          <input id="completion-time" className="completion-time-input" type="datetime-local" value={completionTimeDraft} disabled={completionTimeUnknown} onChange={event => setCompletionTimeDraft(event.target.value)} />
+          <label className="completion-unknown-option"><input type="checkbox" checked={completionTimeUnknown} onChange={event => setCompletionTimeUnknown(event.target.checked)}/>Không nhớ giờ</label>
+        </> : <button type="button" className="text-action change-time-button" onClick={() => setShowCompletionTime(true)}><Clock3 size={18}/> Đổi giờ</button>}
         <div className="completion-modal-actions">
-          <button className="text-action" onClick={() => setCompletionTarget(null)}>Hủy</button>
-          <button className="primary-button" onClick={() => void confirmCompletion()}>Xác nhận</button>
+          <button className="secondary-choice" onClick={() => setCompletionTarget(null)}>Chưa</button>
+          <button className="primary-button" onClick={() => void confirmCompletion()}>Đã xong</button>
         </div>
       </section>
     </div>}
-    {toast && <div className="toast"><CheckCircle2 size={17}/><span>{toast}</span>{completionUndo && <button className="toast-action" onClick={() => void undoUncheck()}>Hoàn tác</button>}</div>}
+    {uncheckPrompt && <div className="completion-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setUncheckPrompt(null); }}>
+      <section className="completion-modal" role="alertdialog" aria-modal="true" aria-labelledby="uncheck-title">
+        <div className="completion-modal-heading"><div><h2 id="uncheck-title">{uncheckPrompt.title}</h2><p>{uncheckPrompt.content}</p></div></div>
+        <div className="completion-modal-actions">
+          <button className="secondary-choice" autoFocus onClick={() => setUncheckPrompt(null)}>Giữ nguyên</button>
+          <button className="primary-button" onClick={() => { const { run } = uncheckPrompt; setUncheckPrompt(null); void run(); }}>Bỏ đánh dấu</button>
+        </div>
+      </section>
+    </div>}
+    {toast && <div className="toast"><CheckCircle2 size={17}/><span>{toast}</span></div>}
   </div>;
 }
 
@@ -765,6 +750,6 @@ function NoteRow({ note, onEdit, onComplete, onPin, onDelete, onRemoveToday, onM
   return <article className={note.completedAt || note.confirmedAt ? 'note-row completed' : 'note-row'}>
     {showCompletion !== false && <button className={note.completedAt || note.confirmedAt ? 'check-button checked' : 'check-button'} aria-label={note.completedAt || note.confirmedAt ? 'Bỏ hoàn thành' : 'Đánh dấu hoàn thành'} onClick={() => onComplete(note)}>{note.completedAt || note.confirmedAt ? <Check size={15}/> : <span/>}</button>}
     <div className="note-body"><div className="note-text">{note.content}</div><div className="note-meta">{note.group && <span><Folder size={13}/>{note.group}</span>}{note.reminderAt && <span><Clock3 size={13}/>{dateLabel(note.reminderAt)} · {timeLabel(note.reminderAt)}</span>}{(note.completedAt || note.confirmedAt) && <span><CheckCheck size={13}/>{note.completedAt ? `Đã hoàn thành · ${timeLabel(note.completedAt)}` : "Đã hoàn thành · Chưa xác định"}</span>}{note.confirmedAt && <span>Xác nhận · {timeLabel(note.confirmedAt)}</span>}{!note.reminderAt && !note.completedAt && !note.confirmedAt && <span>{dateLabel(note.createdAt)}</span>}</div>{groups && onMoveGroup && <select className="note-row-group" aria-label="Chọn nhóm ghi chú" value={note.group || "Chưa phân nhóm"} onChange={e => onMoveGroup(note, e.target.value)}>{groups.map(group => <option key={group} value={group}>{group}</option>)}</select>}</div>
-    <div className="note-actions">{onRemoveToday && <button aria-label="Ẩn khỏi danh sách hôm nay" title="Chỉ ẩn khỏi hôm nay" onClick={() => onRemoveToday(note)} className="delete-action"><X size={16}/></button>}<button aria-label="Chỉnh sửa ghi chú" onClick={() => onEdit(note)} className="edit-action"><Pencil size={14}/></button><button aria-label={note.pinned ? 'Bỏ đánh dấu quan trọng' : 'Đánh dấu quan trọng'} title={note.pinned ? "Bỏ quan trọng" : "Đánh dấu quan trọng"} onClick={() => onPin(note)} className={note.pinned ? 'pin-action pinned' : 'pin-action'}><Star size={17} fill={note.pinned ? "currentColor" : "none"}/></button><button aria-label="Xoá ghi chú" onClick={() => onDelete(note)} className="delete-action"><Trash2 size={15}/></button></div>
+    <div className="note-actions">{onRemoveToday && <button aria-label="Ẩn khỏi danh sách hôm nay" title="Chỉ ẩn khỏi hôm nay" onClick={() => onRemoveToday(note)} className="delete-action"><X size={16}/><span>Ẩn</span></button>}<button aria-label="Chỉnh sửa ghi chú" onClick={() => onEdit(note)} className="edit-action"><Pencil size={14}/><span>Sửa</span></button><button aria-label={note.pinned ? 'Bỏ đánh dấu quan trọng' : 'Đánh dấu quan trọng'} title={note.pinned ? "Bỏ quan trọng" : "Đánh dấu quan trọng"} onClick={() => onPin(note)} className={note.pinned ? 'pin-action pinned' : 'pin-action'}><Star size={17} fill={note.pinned ? "currentColor" : "none"}/><span>Quan trọng</span></button><button aria-label="Xoá ghi chú" onClick={() => onDelete(note)} className="delete-action"><Trash2 size={15}/><span>Xoá</span></button></div>
   </article>;
 }
