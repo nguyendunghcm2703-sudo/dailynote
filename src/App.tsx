@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarClock, Check, CheckCheck, ChevronRight, Clock3,
-  FileText, History, Star, Folder, FolderPlus, Plus, Search, Sparkles, Sprout, Trash2, X,
+  FileText, History, Star, Folder, FolderPlus, Plus, Search, Sprout, Trash2, X,
   Pill, Sun, House, Bell, CheckCircle2, Pencil
 } from 'lucide-react';
 import {
@@ -60,12 +60,13 @@ export default function App() {
   const [content, setContent] = useState('');
   const [reminderAt, setReminderAt] = useState('');
   const [showReminder, setShowReminder] = useState(false);
+  const [showMedicationDetails, setShowMedicationDetails] = useState(false);
   const [showOverdue, setShowOverdue] = useState(false);
   const [draftPinned, setDraftPinned] = useState(false);
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState('');
-  const [uncheckPrompt, setUncheckPrompt] = useState<{ title: string; content: string; run: () => Promise<void> } | null>(null);
+  const [uncheckPrompt, setUncheckPrompt] = useState<{ title: string; content: string; confirmLabel?: string; cancelLabel?: string; run: () => Promise<void> } | null>(null);
   const [showCompletionTime, setShowCompletionTime] = useState(false);
   const toastTimerRef = useRef<number | null>(null);
   const [updateAvailable, setUpdateAvailable] = useState(false);
@@ -318,17 +319,34 @@ export default function App() {
     }
   };
 
-  const hideNoteToday = async (note: Note) => {
+  const askHide = (content: string, run: () => Promise<void>) =>
+    setUncheckPrompt({ title: 'Ẩn khỏi hôm nay?', content, confirmLabel: 'Ẩn', cancelLabel: 'Không ẩn', run });
+
+  const hideNoteToday = async (note: Note) => askHide(note.content, async () => {
     const updated = { ...note, hiddenTodayKeys: [...(note.hiddenTodayKeys ?? []), today], updatedAt: new Date().toISOString() };
     try { await saveNote(updated); await refresh(); notify("Đã ẩn ghi nhớ khỏi danh sách hôm nay"); }
     catch { notify("Chưa cập nhật được mục này."); }
-  };
+  });
 
-  const hideMedicationSlotToday = async (medication: Medication, slotTime: string) => {
+  const hideMedicationSlotToday = async (medication: Medication, slotTime: string) => askHide(medication.name + (slotTime ? ' · ' + slotTime : ''), async () => {
     const key = today + ":" + (slotTime || "unscheduled");
     const updated = { ...medication, hiddenTodayKeys: [...(medication.hiddenTodayKeys ?? []), key], updatedAt: new Date().toISOString() };
     try { await saveMedication(updated); await refresh(); notify("Đã ẩn lần này khỏi hôm nay"); }
     catch { notify("Chưa cập nhật được mục này."); }
+  });
+
+  const hiddenNotes = notes.filter(n => n.hiddenTodayKeys?.includes(today) && (n.reminderAt ? localDateKey(new Date(n.reminderAt)) === today : n.todayChecklist));
+  const hiddenMedications = medications.filter(m => m.hiddenTodayKeys?.some(key => key.startsWith(today + ':')));
+  const hiddenCount = hiddenNotes.length + hiddenMedications.reduce((count, m) => count + (m.hiddenTodayKeys?.filter(key => key.startsWith(today + ':')).length ?? 0), 0);
+
+  const showHiddenAgain = async () => {
+    const updatedAt = new Date().toISOString();
+    try {
+      for (const note of hiddenNotes) await saveNote({ ...note, hiddenTodayKeys: note.hiddenTodayKeys?.filter(key => key !== today), updatedAt });
+      for (const medication of hiddenMedications) await saveMedication({ ...medication, hiddenTodayKeys: medication.hiddenTodayKeys?.filter(key => !key.startsWith(today + ':')), updatedAt });
+      await refresh();
+      notify('Đã hiện lại');
+    } catch { notify('Chưa cập nhật được. Vui lòng thử lại.'); }
   };
 
   const toggleComplete = async (note: Note) => {
@@ -458,6 +476,7 @@ export default function App() {
       setMedicationInstructions('');
       setEditingMedicationId(null);
       setShowMedicationForm(false);
+      setShowMedicationDetails(false);
       notify(old ? 'Đã cập nhật thuốc' : 'Đã thêm thuốc vào Daily');
     } catch {
       notify('Chưa lưu được thuốc. Vui lòng thử lại.');
@@ -473,10 +492,12 @@ export default function App() {
     setMedicationReminderAt(toLocalInput(medication.reminderAt));
     setMedicationTimes(medication.times?.length ? medication.times.slice(0, 2) : ['']);
     setMedicationInstructions(medication.instructions || '');
+    setShowMedicationDetails(Boolean(medication.dosage || medication.reminderAt || medication.instructions));
     setShowMedicationForm(true);
   };
 
   const cancelMedicationEdit = () => {
+    setShowMedicationDetails(false);
     setEditingMedicationId(null);
     setMedicationName('');
     setMedicationDosage('');
@@ -593,7 +614,6 @@ export default function App() {
             <h1>{heading}</h1>
             {subtitle && <p>{subtitle}</p>}
           </div>
-          <div className="heading-decoration"><Sparkles size={22} strokeWidth={1.5}/></div>
         </section>}
 
         {tab === 'today' && <>
@@ -634,6 +654,7 @@ export default function App() {
             {todaysReminders.length > 0 && <><p className="medication-daily-hint">Việc cần làm</p><div className="note-list">{todaysReminders.map(note => <NoteRow key={note.id} note={note} onEdit={startEdit} onComplete={toggleComplete} onPin={togglePin} onDelete={remove} onRemoveToday={hideNoteToday}/>)}</div></>}
             {todayItems.some(item => item.dateKey === today) && <><p className="medication-daily-hint">Mục khác</p><div className="note-list">{todayItems.filter(item => item.dateKey === today).map(item => <article className={item.completedAt || item.confirmedAt ? "note-row completed" : "note-row"} key={item.id}><button className={item.completedAt || item.confirmedAt ? "check-button checked" : "check-button"} aria-label={item.completedAt || item.confirmedAt ? "Bỏ đánh dấu hoàn thành" : "Đánh dấu mục đã hoàn thành"} onClick={() => void completeTodayItem(item)}>{item.completedAt || item.confirmedAt ? <Check size={15}/> : <span/>}</button><div className="note-body" role="button" tabIndex={0} aria-label={`Chỉnh sửa mục: ${item.content}`} onClick={() => { const source = item.recurringFromId ? todayItems.find(entry => entry.id === item.recurringFromId) : item; setEditingTodayItemId(item.id); setTodayItemDraft(item.content); setTodayItemRepeatDaily(Boolean(source?.repeatDaily)); setShowTodayItemEditor(true); }} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); const source = item.recurringFromId ? todayItems.find(entry => entry.id === item.recurringFromId) : item; setEditingTodayItemId(item.id); setTodayItemDraft(item.content); setTodayItemRepeatDaily(Boolean(source?.repeatDaily)); setShowTodayItemEditor(true); } }}><div className="note-text">{item.content}</div><div className="note-meta">{(item.completedAt || item.confirmedAt) && <span><CheckCheck size={13}/>{item.completedAt ? `Đã hoàn thành · ${timeLabel(item.completedAt)}` : "Đã hoàn thành · Chưa xác định"}</span>}{item.confirmedAt ? <span>Xác nhận · {timeLabel(item.confirmedAt)}</span> : null}</div></div><div className="note-actions"><button className="edit-action" aria-label="Sửa mục hôm nay" onClick={() => { const source = item.recurringFromId ? todayItems.find(entry => entry.id === item.recurringFromId) : item; setEditingTodayItemId(item.id); setTodayItemDraft(item.content); setTodayItemRepeatDaily(Boolean(source?.repeatDaily)); setShowTodayItemEditor(true); }}><Pencil size={17}/><span>Sửa</span></button><button className="delete-action" aria-label="Xoá mục hôm nay" onClick={() => void removeTodayItem(item)}><Trash2 size={17}/><span>Xoá</span></button></div></article>)}</div></>}
             {showTodayItemEditor && <div className="today-item-editor"><input ref={todayItemInputRef} value={todayItemDraft} onChange={e => setTodayItemDraft(e.target.value)} onKeyDown={e => { if (e.key === "Enter") void saveTodayChecklistItem(); if (e.key === "Escape") { setTodayItemDraft(""); setTodayItemRepeatDaily(false); setEditingTodayItemId(null); setShowTodayItemEditor(false); } }} placeholder="Nhập nội dung cần xác nhận..." aria-label="Mục cần xác nhận hôm nay"/><label className="repeat-daily-option"><input type="checkbox" checked={todayItemRepeatDaily} onChange={e => setTodayItemRepeatDaily(e.target.checked)}/>Lặp lại mỗi ngày</label><button className="primary-button" disabled={!todayItemDraft.trim()} onClick={() => void saveTodayChecklistItem()}>{editingTodayItemId ? "Lưu thay đổi" : "Lưu mục"}</button><button className="text-action" onClick={() => { setTodayItemDraft(""); setTodayItemRepeatDaily(false); setEditingTodayItemId(null); setShowTodayItemEditor(false); }}>Huỷ</button></div>}
+            {hiddenCount > 0 && <button type="button" className="restore-hidden" onClick={() => void showHiddenAgain()}>Đã ẩn {hiddenCount} mục · <strong>Hiện lại</strong></button>}
             {medicationsForToday.length === 0 && todaysReminders.length === 0 && !todayItems.some(item => item.dateKey === today) && <div className="quiet-empty">Hôm nay chưa có gì cần xác nhận.</div>}
           </section>
 
@@ -655,7 +676,7 @@ export default function App() {
 
         {tab === 'notes' && <section className="section-block notes-page">
           <section className="capture-card">
-            <div className="capture-top"><div><span className="capture-kicker">{editingId ? 'SỬA GHI NHỚ' : 'GHI NHỚ'}</span><h2>{editingId ? 'Sửa nội dung' : 'Bạn cần nhớ gì?'}</h2></div><button type="button" className="capture-icon" aria-label="Bắt đầu ghi nhớ nhanh" title="Ghi nhớ nhanh" onClick={() => captureInputRef.current?.focus()}><Plus size={19}/></button></div>
+            <div className="capture-top"><div><span className="capture-kicker">{editingId ? 'SỬA GHI NHỚ' : 'GHI NHỚ'}</span><h2>{editingId ? 'Sửa nội dung' : 'Bạn cần nhớ gì?'}</h2></div></div>
             <textarea ref={captureInputRef} value={content} onChange={e => setContent(e.target.value)} onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') void addNote(); }} placeholder="Nhập điều cần nhớ..." rows={2} aria-label="Nội dung ghi nhớ" />
             {showReminder && <div className="reminder-picker"><CalendarClock size={17}/><label htmlFor="reminder-date">Nhắc tôi vào</label><div className="reminder-row"><div className={reminderAt ? 'reminder-field' : 'reminder-field empty'}><input id="reminder-date" type="datetime-local" value={reminderAt} onChange={e => setReminderAt(e.target.value)} onClick={e => { try { e.currentTarget.showPicker(); } catch { /* the browser opens the picker itself */ } }} />{!reminderAt && <span className="reminder-placeholder" aria-hidden="true">Chạm để chọn ngày giờ <ChevronRight size={18}/></span>}</div><button aria-label="Đóng chọn thời gian" onClick={() => { setShowReminder(false); setReminderAt(''); }}><X size={16}/></button></div></div>}
             <div className="capture-actions"><div className="capture-left-actions"><button className={showReminder ? 'text-action selected' : 'text-action'} onClick={() => { setShowReminder(!showReminder); if (showReminder) setReminderAt(''); }}><CalendarClock size={17}/> {showReminder ? 'Bỏ thời gian nhắc' : 'Thêm thời gian nhắc'}</button>{editingId && <button className="text-action" onClick={cancelEdit}>Huỷ sửa</button>}</div><button className="primary-button" disabled={!content.trim() || busy} onClick={() => void addNote()}>{busy ? 'Đang lưu...' : editingId ? 'Lưu thay đổi' : 'Lưu ghi chú'} <ChevronRight size={16}/></button></div>
@@ -684,7 +705,6 @@ export default function App() {
           {showMedicationForm && <div className="medication-form">
             <div className="medication-form-title">{editingMedicationId ? 'Chỉnh sửa thuốc' : 'Thêm thuốc mới'}</div>
             <label>Tên thuốc<input value={medicationName} onChange={e => setMedicationName(e.target.value)} placeholder="Ví dụ: Vitamin..." /></label>
-            <label>Liều dùng (không bắt buộc)<input value={medicationDosage} onChange={e => setMedicationDosage(e.target.value)} placeholder="Ví dụ: 1 viên" /></label>
             <div className="medication-times-field">
               <div className="medication-times-heading"><span>Giờ uống trong ngày (không bắt buộc)</span>{medicationTimes.length < 2 && <button type="button" className="text-action" onClick={() => setMedicationTimes(items => [...items, ''])}><Plus size={13}/>Thêm giờ thứ hai</button>}</div>
               {medicationTimes.map((time, index) => <div className="medication-time-input" key={index}>
@@ -692,8 +712,12 @@ export default function App() {
                 {index > 0 && <button type="button" className="text-action" onClick={() => setMedicationTimes(items => items.filter((_, i) => i !== index))}>Xóa giờ này</button>}
               </div>)}
             </div>
+            <button type="button" className="text-action more-details" aria-expanded={showMedicationDetails} onClick={() => setShowMedicationDetails(!showMedicationDetails)}>{showMedicationDetails ? 'Ẩn bớt chi tiết' : 'Thêm chi tiết'}<ChevronRight size={18}/></button>
+            {showMedicationDetails && <>
+            <label>Liều dùng (không bắt buộc)<input value={medicationDosage} onChange={e => setMedicationDosage(e.target.value)} placeholder="Ví dụ: 1 viên" /></label>
             <label>Ngày giờ nhắc một lần (không bắt buộc)<input type="datetime-local" value={medicationReminderAt} onChange={e => setMedicationReminderAt(e.target.value)} /></label>
             <label>Ghi chú (không bắt buộc)<input value={medicationInstructions} onChange={e => setMedicationInstructions(e.target.value)} placeholder="Ví dụ: theo đơn / sau bữa ăn" /></label>
+            </>}
             <div className="medication-form-actions"><button className="text-action" onClick={cancelMedicationEdit}>Huỷ</button><button className="primary-button" disabled={savingMedication || !medicationName.trim()} onClick={() => void addMedication()}>{savingMedication ? 'Đang lưu...' : editingMedicationId ? 'Lưu thay đổi' : 'Thêm thuốc'}</button></div>
           </div>}
           <div className="medication-safety"><Bell size={15}/> Phiên bản này chưa gửi thông báo khi bạn đóng ứng dụng. Hãy dùng lời nhắc của thiết bị cho các giờ quan trọng.</div>
@@ -740,8 +764,8 @@ export default function App() {
       <section className="completion-modal" role="alertdialog" aria-modal="true" aria-labelledby="uncheck-title">
         <div className="completion-modal-heading"><div><h2 id="uncheck-title">{uncheckPrompt.title}</h2><p>{uncheckPrompt.content}</p></div></div>
         <div className="completion-modal-actions">
-          <button className="secondary-choice" autoFocus onClick={() => setUncheckPrompt(null)}>Giữ nguyên</button>
-          <button className="primary-button" onClick={() => { const { run } = uncheckPrompt; setUncheckPrompt(null); void run(); }}>Bỏ đánh dấu</button>
+          <button className="secondary-choice" autoFocus onClick={() => setUncheckPrompt(null)}>{uncheckPrompt.cancelLabel ?? 'Giữ nguyên'}</button>
+          <button className="primary-button" onClick={() => { const { run } = uncheckPrompt; setUncheckPrompt(null); void run(); }}>{uncheckPrompt.confirmLabel ?? 'Bỏ đánh dấu'}</button>
         </div>
       </section>
     </div>}
